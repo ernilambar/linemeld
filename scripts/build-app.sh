@@ -58,6 +58,8 @@ cp "$BIN" "$APP/Contents/MacOS/linelet"
 rm -f "$BIN"
 cp -R "$ROOT/dist" "$APP/Contents/Resources/dist"
 cp "$ICON" "$APP/Contents/Resources/icon.icns"
+cp "$ROOT/packaging/macos/Credits.html" "$APP/Contents/Resources/Credits.html"
+cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/packaging/macos/Info.plist" "$APP/Contents/Info.plist"
 /usr/bin/plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 

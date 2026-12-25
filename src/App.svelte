@@ -1,15 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import appIcon from '../assets/icon.svg';
-  import {
-    APP_DESCRIPTION,
-    APP_NAME,
-    APP_PLATFORM,
-    APP_REPOSITORY_URL,
-    APP_STACK,
-    APP_TAGLINE,
-    APP_VERSION,
-  } from './lib/about';
+  import { APP_NAME, APP_TAGLINE } from './lib/about';
   import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import {
     APPEARANCES,
@@ -54,11 +45,8 @@
   let pendingSettings: Appearance | undefined;
   let savingSettings = false;
   let systemPrefersDark = $state(darkQuery?.matches ?? false);
-  let aboutOpen = $state(false);
   let settingsOpen = $state(false);
   let inputEl: HTMLTextAreaElement | undefined;
-  let aboutDialogEl: HTMLDialogElement | undefined;
-  let aboutCloseEl: HTMLButtonElement | undefined;
   let settingsDialogEl: HTMLDialogElement | undefined;
   let settingsCloseEl: HTMLButtonElement | undefined;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
@@ -150,9 +138,8 @@
     applyAppearance(resolvedAppearance);
   });
 
-  // Keep the native modal dialogs in sync with their buttons and Escape/close events.
+  // Keep the native modal dialog in sync with its button and Escape/close events.
   $effect(() => {
-    syncDialog(aboutDialogEl, aboutOpen, aboutCloseEl);
     syncDialog(settingsDialogEl, settingsOpen, settingsCloseEl);
   });
 
@@ -236,23 +223,13 @@
       openSettings();
       return;
     }
-    if (aboutOpen || settingsOpen) return;
+    if (settingsOpen) return;
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
     event.preventDefault();
     void copyOutput();
   }
 
-  function openAbout() {
-    settingsOpen = false;
-    aboutOpen = true;
-  }
-
-  function closeAbout() {
-    aboutOpen = false;
-  }
-
   function openSettings() {
-    aboutOpen = false;
     settingsOpen = true;
   }
 
@@ -284,7 +261,6 @@
 
   function handleDialogClick(event: MouseEvent) {
     if (event.target !== event.currentTarget) return;
-    if (event.currentTarget === aboutDialogEl) aboutOpen = false;
     if (event.currentTarget === settingsDialogEl) settingsOpen = false;
   }
 
@@ -321,15 +297,6 @@
         class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500 light:border-zinc-200 light:bg-white light:text-zinc-700 light:hover:border-zinc-300 light:hover:text-zinc-900 light:focus-visible:ring-zinc-400"
       >
         Settings
-      </button>
-      <button
-        type="button"
-        onclick={openAbout}
-        aria-haspopup="dialog"
-        aria-label="About Linelet"
-        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500 light:border-zinc-200 light:bg-white light:text-zinc-700 light:hover:border-zinc-300 light:hover:text-zinc-900 light:focus-visible:ring-zinc-400"
-      >
-        About
       </button>
     </div>
   </header>
@@ -465,60 +432,6 @@
     </div>
   </section>
 </main>
-
-<dialog
-  bind:this={aboutDialogEl}
-  onclose={() => (aboutOpen = false)}
-  onclick={handleDialogClick}
-  aria-labelledby="about-title"
-  class="m-auto w-[min(27rem,calc(100vw-2rem))] rounded-2xl border border-zinc-800 bg-zinc-900 p-0 text-zinc-100 shadow-2xl shadow-black/60 light:border-zinc-200 light:bg-white light:text-zinc-900 light:shadow-black/20"
->
-  <div class="flex flex-col items-center gap-3 px-6 pb-6 pt-8 text-center">
-    <img src={appIcon} alt="" class="size-20 rounded-[22%] shadow-lg shadow-black/40" />
-    <div class="flex items-center gap-2">
-      <h2 id="about-title" class="text-xl font-semibold tracking-tight text-zinc-50 light:text-zinc-900">
-        {APP_NAME}
-      </h2>
-      <span
-        class="rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-0.5 font-mono text-xs text-zinc-300 light:border-zinc-200 light:bg-zinc-100 light:text-zinc-700"
-      >
-        v{APP_VERSION}
-      </span>
-    </div>
-    <p class="text-sm text-zinc-300 light:text-zinc-700">{APP_TAGLINE}</p>
-    <p class="text-sm leading-relaxed text-zinc-400 light:text-zinc-600">{APP_DESCRIPTION}</p>
-  </div>
-
-  <dl
-    class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-zinc-800 px-6 py-4 text-sm light:border-zinc-200"
-  >
-    <dt class="text-zinc-500">Platform</dt>
-    <dd class="text-right text-zinc-300 light:text-zinc-700">{APP_PLATFORM}</dd>
-    <dt class="text-zinc-500">Built with</dt>
-    <dd class="text-right text-zinc-300 light:text-zinc-700">{APP_STACK}</dd>
-  </dl>
-
-  <div
-    class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 px-6 py-4 light:border-zinc-200"
-  >
-    <a
-      href={APP_REPOSITORY_URL}
-      target="_blank"
-      rel="noreferrer"
-      class="text-sm text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-zinc-100 light:text-zinc-600 light:decoration-zinc-300 light:hover:text-zinc-900"
-    >
-      github.com/ernilambar/linelet
-    </a>
-    <button
-      type="button"
-      bind:this={aboutCloseEl}
-      onclick={closeAbout}
-      class="rounded-md bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 light:bg-zinc-900 light:text-zinc-50 light:hover:bg-zinc-800 light:focus-visible:ring-zinc-500"
-    >
-      Close
-    </button>
-  </div>
-</dialog>
 
 <dialog
   bind:this={settingsDialogEl}
