@@ -289,15 +289,6 @@
       >
         {shortcutLabel}
       </span>
-      <button
-        type="button"
-        onclick={openSettings}
-        aria-haspopup="dialog"
-        aria-keyshortcuts="Meta+, Control+,"
-        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500 light:border-zinc-200 light:bg-white light:text-zinc-700 light:hover:border-zinc-300 light:hover:text-zinc-900 light:focus-visible:ring-zinc-400"
-      >
-        Settings
-      </button>
     </div>
   </header>
 
