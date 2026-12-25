@@ -1,0 +1,211 @@
+<script lang="ts">
+  import { onDestroy, onMount } from 'svelte';
+  import { joinLines, parseLines, SEPARATORS, type Separator } from './lib/transform';
+
+  type CopyFeedback = 'idle' | 'copied' | 'failed';
+
+  const PLACEHOLDER = 'apple\nbanana\ncherry';
+  const separatorNames: Record<Separator, string> = { '|': 'Pipe', ',': 'Comma' };
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const shortcutLabel = isMac ? '⌘ + Enter to copy' : 'Ctrl + Enter to copy';
+
+  let input = $state('');
+  let separator = $state<Separator>('|');
+  let feedback = $state<CopyFeedback>('idle');
+  let inputEl: HTMLTextAreaElement | undefined;
+  let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const lines = $derived(parseLines(input));
+  const output = $derived(joinLines(lines, separator));
+  const count = $derived(lines.length);
+  const countLabel = $derived(`${count} ${count === 1 ? 'line' : 'lines'}`);
+  const copyLabel = $derived(
+    feedback === 'copied' ? 'Copied!' : feedback === 'failed' ? 'Copy failed' : 'Copy',
+  );
+  const copyButtonClass = $derived(
+    feedback === 'copied'
+      ? 'bg-emerald-400 text-emerald-950 hover:bg-emerald-300'
+      : feedback === 'failed'
+        ? 'bg-red-400 text-red-950 hover:bg-red-300'
+        : 'bg-zinc-100 text-zinc-950 hover:bg-white',
+  );
+
+  onMount(() => inputEl?.focus());
+  onDestroy(() => clearTimeout(feedbackTimer));
+
+  // Reset feedback whenever the copyable output changes.
+  $effect(() => {
+    void output;
+    clearTimeout(feedbackTimer);
+    feedback = 'idle';
+  });
+
+  function showFeedback(value: Exclude<CopyFeedback, 'idle'>) {
+    feedback = value;
+    clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(() => {
+      feedback = 'idle';
+    }, 2000);
+  }
+
+  async function copyOutput() {
+    if (!output) return;
+    try {
+      await navigator.clipboard.writeText(output);
+      showFeedback('copied');
+    } catch {
+      showFeedback('failed');
+    }
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
+    event.preventDefault();
+    void copyOutput();
+  }
+
+  function clearAll() {
+    input = '';
+    clearTimeout(feedbackTimer);
+    feedback = 'idle';
+    inputEl?.focus();
+  }
+</script>
+
+<svelte:window onkeydown={handleKeydown} />
+
+<main class="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
+  <header class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h1 class="text-xl font-semibold tracking-tight text-zinc-50">Linelet</h1>
+      <p class="text-sm text-zinc-400">Newline list to single-line delimited string</p>
+    </div>
+    <span
+      class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs text-zinc-400"
+    >
+      {shortcutLabel}
+    </span>
+  </header>
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <fieldset class="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-1">
+      <legend class="sr-only">Separator</legend>
+      {#each SEPARATORS as sep (sep)}
+        <label class="relative cursor-pointer select-none">
+          <input
+            type="radio"
+            name="separator"
+            value={sep}
+            bind:group={separator}
+            class="peer sr-only"
+          />
+          <span
+            class="block rounded-md px-3 py-1 text-sm font-medium text-zinc-400 transition-colors peer-checked:bg-zinc-100 peer-checked:text-zinc-950 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400"
+          >
+            {separatorNames[sep]} <span class="font-mono">{sep}</span>
+          </span>
+        </label>
+      {/each}
+    </fieldset>
+
+    <div class="flex items-center gap-2">
+      <span
+        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-400"
+        aria-live="polite"
+      >
+        {countLabel}
+      </span>
+      <button
+        type="button"
+        onclick={clearAll}
+        class="rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-300 transition-colors hover:border-zinc-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
+      >
+        Clear
+      </button>
+    </div>
+  </div>
+
+  <section class="grid flex-1 gap-4 md:grid-cols-2" aria-label="Workspace">
+    <div class="flex flex-col gap-2">
+      <label for="input" class="text-xs font-medium uppercase tracking-wider text-zinc-400">
+        Input
+      </label>
+      <textarea
+        id="input"
+        bind:this={inputEl}
+        bind:value={input}
+        placeholder={PLACEHOLDER}
+        spellcheck="false"
+        class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 font-mono text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64"
+      ></textarea>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <label for="output" class="text-xs font-medium uppercase tracking-wider text-zinc-400">
+          Output
+        </label>
+        <button
+          type="button"
+          onclick={copyOutput}
+          disabled={!output}
+          class="inline-flex min-w-32 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 {copyButtonClass}"
+        >
+          {#if feedback === 'copied'}
+            <svg
+              viewBox="0 0 24 24"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="m5 13 4 4 10-10" />
+            </svg>
+            {copyLabel}
+          {:else if feedback === 'failed'}
+            <svg
+              viewBox="0 0 24 24"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+            {copyLabel}
+          {:else}
+            <svg
+              viewBox="0 0 24 24"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+            </svg>
+            {copyLabel}
+          {/if}
+        </button>
+      </div>
+      <textarea
+        id="output"
+        readonly
+        value={output}
+        placeholder="Output appears here"
+        spellcheck="false"
+        class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 font-mono text-sm leading-relaxed text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64"
+      ></textarea>
+      <span class="sr-only" role="status" aria-live="polite">
+        {feedback === 'copied'
+          ? 'Output copied to clipboard'
+          : feedback === 'failed'
+            ? 'Copy failed'
+            : ''}
+      </span>
+    </div>
+  </section>
+</main>
