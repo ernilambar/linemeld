@@ -11,26 +11,19 @@ Convert newline lists to a single delimited line.
 
 - Live output preview with a count of valid lines and duplicates removed
 - Copy the result with one click or `Cmd + Enter`
-- Handles Unix and Windows line endings; trims lines and ignores empty ones while preserving order
 - Join with pipe, comma, semicolon, space, tab, or any custom separator
 - Removes duplicates by default; optionally quotes each item
-- Remembers input, join options, appearance, divider position, and window state between launches
 - Light, dark, and system appearance modes
-- Runs entirely locally with no network requests, using a free loopback port per launch so instances do not conflict
 
 ## Install
 
 Requires macOS 15 or later on Apple Silicon.
 
-1. Download `Linemeld-macos-arm64.zip` from the [latest release](https://github.com/ernilambar/linemeld/releases/latest) and unzip it.
-2. Move `Linemeld.app` to `/Applications` and open it.
-3. The app is not notarized, so macOS blocks the first launch. Open **System Settings → Privacy & Security**, click **Open Anyway** next to the Linemeld message, and confirm.
-
-Or clear the quarantine flag before the first launch:
-
 ```sh
-xattr -dr com.apple.quarantine /Applications/Linemeld.app
+curl -fsSL https://raw.githubusercontent.com/ernilambar/linemeld/main/install.sh | sh
 ```
+
+This installs the latest release to `/Applications`. To update, quit the app and run it again.
 
 ## Usage
 
