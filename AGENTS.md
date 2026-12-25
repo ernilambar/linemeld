@@ -34,7 +34,8 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 
 - Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `join_lines`, `transform`, `Separator` validation): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
 - `src/lib/transform.ts` is a thin API client for `POST /api/transform`; its tests mock `fetch`. Never duplicate parse/join logic in the frontend.
-- HTTP routing and static hosting live in `backend/app.blood` (`ApiApp`: `/api/transform`, `/api/health`, SPA fallback to `index.html`). Entry/wiring lives in `backend/main.blood`.
+- Input persistence lives in `backend/input_store.blood` (`load_input`, `save_input`, atomic writes) and `src/lib/persistence.ts` (`loadInput`, `saveInput`, `sendInputBeacon`). Default store: `~/Library/Application Support/Linelet/input.txt`; `LINELET_DATA_DIR` overrides it.
+- HTTP routing and static hosting live in `backend/app.blood` (`ApiApp`: `/api/transform`, `/api/health`, `/api/input`, SPA fallback to `index.html`). Entry/wiring lives in `backend/main.blood`.
 - Native window FFI lives in `backend/native.blood` and `backend/native/webview_mac.m` (Objective-C WKWebView host), with the C ABI in `backend/native/linelet_native.h`.
 - Use Svelte 5 runes only (`$state`, `$derived`, `$effect`). No Svelte stores or legacy `$:` reactivity; UI and interaction logic live in `src/App.svelte`.
 - Tailwind CSS v4 via `@tailwindcss/vite`, imported in `src/app.css` with `@import "tailwindcss";`. There is no `tailwind.config.js`; the UI is dark-first (`color-scheme: dark`, zinc palette).

@@ -10,11 +10,14 @@ priv struct Health {
     ok: bool
 }
 
-/// Loopback HTTP app: transform API plus static hosting for the Svelte build.
-layer ApiApp(move dist_root: str): http.App needs { std.sys.Fs } {
+/// Loopback HTTP app: transform API, persisted input state, and static hosting.
+layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.Fs } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/api/health", 2u32)?
         b.add(.Post, "/api/transform", 1u32)?
+        b.add(.Get, "/api/input", 3u32)?
+        b.add(.Put, "/api/input", 4u32)?
+        b.add(.Post, "/api/input", 5u32)?
         b.add(.Get, "/*path", 0u32)?
     }
 
@@ -25,6 +28,9 @@ layer ApiApp(move dist_root: str): http.App needs { std.sys.Fs } {
         match req.route_id() {
             1u32 => api_transform(req),
             2u32 => http.Response.json(200u16, Health { ok: true }),
+            3u32 => http.Response.json(200u16, load_input(data_dir)),
+            4u32 => api_save_input(data_dir, req),
+            5u32 => api_save_input(data_dir, req),
             _ => serve_static(dist_root, req),
         }
     }
@@ -51,6 +57,28 @@ priv fn api_transform(req: http.Request) -> http.Response {
     }
     let body: TransformResult = result ?? TransformResult { lines: [], count: 0u64, output: "" }
     http.Response.json(200u16, body)
+}
+
+priv fn api_save_input(data_dir: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
+    let decoded: Result<InputState, http.Answered> = try {
+        Result.Ok(req.json<InputState>()?)
+    } catch {
+        err => Result.Err(err),
+    }
+    let payload: InputState = match move decoded {
+        .Ok(value) => value,
+        .Err(err) => return err.answer,
+    }
+    let outcome: Result<(), std.sys.IoError> = try {
+        save_input(data_dir, payload.input)?
+        Result.Ok(())
+    } catch {
+        err => Result.Err(err),
+    }
+    match move outcome {
+        .Ok(()) => http.Response.no_content(),
+        .Err(_) => http.Response.json(500u16, ApiError { error: "failed to save input" }),
+    }
 }
 
 priv fn serve_static(dist_root: str, req: http.Request) -> http.Response needs { std.sys.Fs } {

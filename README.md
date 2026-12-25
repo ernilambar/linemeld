@@ -19,6 +19,7 @@ All processing stays local to the machine: the backend listens on the loopback i
 - **Copy** copies the output to the clipboard (disabled when the output is empty) and shows "Copied!" for 2 seconds. A failed clipboard write shows "Copy failed".
 - `Cmd + Enter` copies the output from anywhere in the window. With empty output it does nothing (and never inserts a newline).
 - **Clear** empties the input and output and refocuses the input. The selected separator is kept.
+- Input text is saved locally as you type and restored the next time the app opens (`~/Library/Application Support/Linelet/input.txt`; override the directory with `LINELET_DATA_DIR`).
 
 Values are joined as-is: separator characters inside a line are not escaped or quoted.
 
@@ -32,6 +33,8 @@ The clipboard API requires a secure context; `http://127.0.0.1` qualifies.
 - Invalid JSON or wrong field types: `422` with an `application/problem+json` body.
 - Requests larger than 16 MiB are rejected with `413`.
 - `GET /api/health` returns `{ "ok": true }`.
+- `GET /api/input` returns `{ "input": string }` from the local store.
+- `PUT /api/input` (or `POST /api/input` for `sendBeacon`) with `{ "input": string }` atomically saves the text and returns `204`; invalid bodies return `422`, write failures return `500`.
 
 ## Development
 
@@ -60,7 +63,7 @@ For a single-process desktop run during development:
 LINELET_DIST=dist backend/build/linelet   # after (cd backend && blood build -o build/linelet)
 ```
 
-Backend flags: `--no-window` serves HTTP only until interrupted; `--port N` picks a fixed port. Environment overrides: `LINELET_PORT`, `LINELET_DIST`.
+Backend flags: `--no-window` serves HTTP only until interrupted; `--port N` picks a fixed port. Environment overrides: `LINELET_PORT`, `LINELET_DIST`, `LINELET_DATA_DIR`.
 
 ## Building the app
 

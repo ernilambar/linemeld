@@ -1,0 +1,32 @@
+namespace linelet
+
+test "load_input is empty when persistence is unavailable or missing" {
+    provide { std.sys.MemFs } {
+        assert load_input("").input == ""
+        assert load_input("/missing-state").input == ""
+    }
+}
+
+test "save_input round-trips through an atomic file and creates the directory" {
+    provide { std.sys.MemFs } {
+        save_input("/state/nested", "alpha\nbeta\n")?
+        let loaded: InputState = load_input("/state/nested")
+        assert loaded.input == "alpha\nbeta\n"
+
+        save_input("/state/nested", "")?
+        assert load_input("/state/nested").input == ""
+
+        save_input("", "ignored")?
+        assert load_input("").input == ""
+    }
+}
+
+test "InputState decodes defaults and round-trips JSON" {
+    let empty = std.json.decode<InputState>("{}")?
+    assert empty.input == ""
+    let state = InputState { input: "a\nb" }
+    let encoded: str = std.json.encode(state)
+    let decoded = std.json.decode<InputState>(encoded)?
+    assert decoded.input == "a\nb"
+    assert std.json.decode<InputState>(r#"{"input":"x\ty"}"#)?.input == "x\ty"
+}

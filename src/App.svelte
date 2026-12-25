@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import { SEPARATORS, transformInput, type Separator } from './lib/transform';
 
   type CopyFeedback = 'idle' | 'copied' | 'failed';
@@ -14,9 +15,13 @@
   let count = $state(0);
   let output = $state('');
   let unavailable = $state(false);
+  let restored = $state(false);
+  let dirty = $state(false);
   let feedback = $state<CopyFeedback>('idle');
   let inputEl: HTMLTextAreaElement | undefined;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingSave: string | undefined;
+  let saving = false;
 
   const countLabel = $derived(
     unavailable ? 'Unavailable' : `${count} ${count === 1 ? 'line' : 'lines'}`,
@@ -32,8 +37,56 @@
         : 'bg-zinc-100 text-zinc-950 hover:bg-white',
   );
 
-  onMount(() => inputEl?.focus());
+  async function drainSaves() {
+    if (saving) return;
+    saving = true;
+    while (pendingSave !== undefined) {
+      const value = pendingSave;
+      pendingSave = undefined;
+      try {
+        await saveInput(value);
+      } catch {
+        // Keep typing responsive; the next edit retries with the latest value.
+      }
+    }
+    saving = false;
+  }
+
+  function queueSave(value: string) {
+    pendingSave = value;
+    void drainSaves();
+  }
+
+  function markDirty() {
+    dirty = true;
+  }
+
+  onMount(() => {
+    inputEl?.focus();
+    const handlePageHide = () => {
+      if (restored) sendInputBeacon(input);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    void (async () => {
+      try {
+        const saved = await loadInput();
+        if (!dirty && input === '') input = saved;
+      } catch {
+        // Keep the empty editor when persisted input cannot be loaded.
+      } finally {
+        restored = true;
+      }
+    })();
+    return () => window.removeEventListener('pagehide', handlePageHide);
+  });
   onDestroy(() => clearTimeout(feedbackTimer));
+
+  // Persist edits through the backend, serialized so the latest value wins.
+  $effect(() => {
+    const value = input;
+    if (!restored) return;
+    queueSave(value);
+  });
 
   // Ask the Blood backend for the transformed output whenever input or separator changes.
   // Cleanup aborts the in-flight request so stale responses never overwrite newer state.
@@ -96,6 +149,7 @@
 
   function clearAll() {
     input = '';
+    dirty = true;
     clearTimeout(feedbackTimer);
     feedback = 'idle';
     inputEl?.focus();
@@ -164,6 +218,7 @@
         id="input"
         bind:this={inputEl}
         bind:value={input}
+        oninput={markDirty}
         placeholder={PLACEHOLDER}
         spellcheck="false"
         class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 font-mono text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64"

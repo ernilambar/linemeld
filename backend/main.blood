@@ -9,6 +9,7 @@ const MAX_BODY_BYTES: u64 = 16_777_216u64
 
 priv struct Prepared {
     dist_root: str
+    data_dir: str
     port: u16
     no_window: bool
     exit_code: u8
@@ -31,7 +32,7 @@ pub fn main() -> u8 {
         if prep.exit_code != 0u8 {
             return prep.exit_code
         }
-        provide { ApiApp(prep.dist_root.clone()) } {
+        provide { ApiApp(prep.dist_root.clone(), prep.data_dir.clone()) } {
             let served: Result<u8, std.sys.IoError> = try {
                 Result.Ok(serve(prep)?)
             } catch {
@@ -62,7 +63,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
         } else if arg == "--port" {
             if i + 1u64 >= args.len() {
                 report("linelet: --port requires a number")
-                return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 2u8 }
+                return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 2u8 }
             }
             i += 1u64
             match parse_port(args[i]) {
@@ -72,7 +73,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
                 },
                 .None => {
                     report("linelet: invalid port: ${args[i]}")
-                    return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 2u8 }
+                    return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 2u8 }
                 },
             }
         }
@@ -84,10 +85,18 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
                 .Some(value) => port = value,
                 .None => {
                     report("linelet: invalid LINELET_PORT: ${raw}")
-                    return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 2u8 }
+                    return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 2u8 }
                 },
             }
         }
+    }
+
+    let data_dir: str = match std.sys.Env.var_non_empty("LINELET_DATA_DIR") {
+        .Some(value) => value,
+        .None => match std.sys.Env.var_non_empty("HOME") {
+            .Some(home) => std.path.join(home, DEFAULT_DATA_SUBDIR),
+            .None => "",
+        },
     }
 
     let dist_root: str = match std.sys.Env.var_non_empty("LINELET_DIST") {
@@ -101,10 +110,10 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
     }
     if !has_dist {
         report("linelet: static assets not found at ${dist_root}")
-        return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 1u8 }
+        return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 1u8 }
     }
 
-    Prepared { dist_root, port, no_window, exit_code: 0u8 }
+    Prepared { dist_root, data_dir, port, no_window, exit_code: 0u8 }
 }
 
 priv fn serve(prep: Prepared) -> u8

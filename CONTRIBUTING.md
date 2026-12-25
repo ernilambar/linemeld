@@ -69,6 +69,8 @@ No linter or formatter is configured. Match the existing style: 2-space indentat
 
 - Parsing/joining behavior lives in `backend/transform.blood`. Keep it pure (no HTTP, filesystem, or native calls) and update `backend/transform_tests.blood` when behavior changes.
 - `src/lib/transform.ts` is only an API client for `POST /api/transform`; update `src/lib/transform.test.ts` when its request/response contract changes.
+- `src/lib/persistence.ts` loads and saves input through `/api/input`; update `src/lib/persistence.test.ts` when that contract changes.
+- Persisted input is stored in `~/Library/Application Support/Linelet/input.txt` by `backend/input_store.blood`. Use `LINELET_DATA_DIR` to point development runs at a temporary directory.
 - HTTP routes and static serving live in `backend/app.blood`; startup and window wiring live in `backend/main.blood`.
 - Native window code lives in `backend/native/webview_mac.m` (Objective-C) against `backend/native/linelet_native.h`.
 - UI, state, and interactions live in `src/App.svelte` and use Svelte 5 runes (`$state`, `$derived`, `$effect`).
