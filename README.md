@@ -1,8 +1,6 @@
 # Linelet
 
-A fast, keyboard-first utility that converts a newline-separated list into a single-line string delimited by `|` or `,`. Linelet is a native macOS app for Apple Silicon.
-
-All processing stays local to your machine. Nothing is sent over the network.
+Convert newline lists to a single delimited line.
 
 [![Latest release](https://img.shields.io/github/v/release/ernilambar/linelet?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/linelet/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/ernilambar/linelet/check.yml?branch=main&style=flat&logo=github&label=CI)](https://github.com/ernilambar/linelet/actions/workflows/check.yml)
@@ -11,7 +9,6 @@ All processing stays local to your machine. Nothing is sent over the network.
 
 ## Features
 
-- Convert a newline-separated list into a single-line string delimited by `|` or `,`
 - Live output preview with a count of valid lines
 - Copy the result with one click or `Cmd + Enter`
 - Handles Unix and Windows line endings; trims lines and ignores empty ones while preserving order and duplicates

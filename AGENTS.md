@@ -2,7 +2,7 @@
 
 ## Overview
 
-Linelet converts a newline-separated list into a single-line string delimited by `|` or `,`. It is a native macOS app for Apple Silicon (macOS 15+): a Svelte 5 SPA frontend served by a Blood backend that also opens a native WKWebView window. All processing stays local; the backend binds `127.0.0.1` only.
+Linelet converts newline lists to a single delimited line. It is a native macOS app for Apple Silicon (macOS 15+): a Svelte 5 SPA frontend served by a Blood backend that also opens a native WKWebView window. All processing stays local; the backend binds `127.0.0.1` only.
 
 ## Setup
 

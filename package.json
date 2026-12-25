@@ -2,6 +2,7 @@
   "name": "linelet",
   "private": true,
   "version": "0.1.0",
+  "description": "Convert newline lists to a single delimited line.",
   "type": "module",
   "author": {
     "name": "Nilambar Sharma",
