@@ -16,6 +16,22 @@ test "parse_lines matches the frontend contract" {
     }
 }
 
+test "parse_lines trims the same whitespace set as JavaScript String.trim" {
+    // Vertical tab, NBSP, BOM, ideographic space, U+2000..U+200A, and line/paragraph
+    // separators are trimmed at the edges, matching ECMAScript WhiteSpace + LineTerminator.
+    let input = "\u{000B}a\u{00A0}\n\u{FEFF}b\u{FEFF}\n\u{3000}\n\u{2003}c\u{2028}\n\u{2029}d\u{2029}"
+    assert parse_lines(input) == ["a", "b", "c", "d"]
+    assert parse_lines("\u{000B}a\u{000B}") == ["a"]
+    assert parse_lines("  \u{00A0}\u{FEFF}\u{3000}  ") == []
+}
+
+test "parse_lines keeps non-JS whitespace and inner Unicode whitespace" {
+    // U+0085 (NEL) is not ECMAScript whitespace, so it must not be trimmed.
+    assert parse_lines("\u{0085}a\u{0085}") == ["\u{0085}a\u{0085}"]
+    // Inner whitespace is preserved; only line edges are trimmed.
+    assert parse_lines("a\u{00A0}b\n\u{3000}c\u{3000}d\u{3000}") == ["a\u{00A0}b", "c\u{3000}d"]
+}
+
 test "join_lines joins without escaping" {
     assert join_lines(["apple", "banana", "cherry"], "|") == "apple|banana|cherry"
     assert join_lines(["apple", "banana", "cherry"], ",") == "apple,banana,cherry"

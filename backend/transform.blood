@@ -21,12 +21,55 @@ pub enum TransformError {
     InvalidSeparator,
 }
 
+/// Whether `cp` is whitespace removed by ECMAScript `String.prototype.trim`
+/// (the WhiteSpace and LineTerminator productions).
+fn is_js_whitespace(cp: u32) -> bool {
+    cp == 0x0009u32
+        || cp == 0x000Au32
+        || cp == 0x000Bu32
+        || cp == 0x000Cu32
+        || cp == 0x000Du32
+        || cp == 0x0020u32
+        || cp == 0x00A0u32
+        || cp == 0x1680u32
+        || (cp >= 0x2000u32 && cp <= 0x200Au32)
+        || cp == 0x2028u32
+        || cp == 0x2029u32
+        || cp == 0x202Fu32
+        || cp == 0x205Fu32
+        || cp == 0x3000u32
+        || cp == 0xFEFFu32
+}
+
+/// Trim leading and trailing whitespace using the same character set as
+/// JavaScript's `String.prototype.trim` (unlike `std.text.trim`, which is ASCII-only
+/// and omits vertical tab).
+pub fn trim_js(input: str) -> str {
+    let start: u64 = input.len()
+    let end: u64 = 0u64
+    for (off, ch) in input.char_indices() {
+        let cp: u32 = ch
+        if !is_js_whitespace(cp) {
+            if start == input.len() {
+                start = off
+            }
+            end = off + std.text.scalar_len(input.byte(off))
+        }
+    }
+    if start == input.len() {
+        return ""
+    }
+    let trimmed: str = ""
+    trimmed.push(input[start..end])
+    trimmed
+}
+
 /// Split input into trimmed, non-empty lines, preserving order.
 /// Splitting on `\n` and trimming handles both Unix (`\n`) and Windows (`\r\n`) endings.
 pub fn parse_lines(input: str) -> Vec<str> {
     let lines: Vec<str> = []
     for raw in input.split("\n") {
-        let line: str = raw.trim()
+        let line: str = trim_js(raw)
         if line.len() > 0u64 {
             lines.push(line)
         }

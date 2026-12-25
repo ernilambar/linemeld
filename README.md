@@ -12,7 +12,7 @@ All processing stays local to the machine: the backend listens on the loopback i
 ## Behavior
 
 - Paste or type one value per line into the input box. The output preview updates live.
-- Each line is trimmed (leading/trailing whitespace removed); empty and whitespace-only lines are ignored; order and duplicates are preserved.
+- Each line is trimmed (leading/trailing whitespace removed, matching JavaScript `String.prototype.trim`); empty and whitespace-only lines are ignored; order and duplicates are preserved.
 - Handles both Unix (`\n`) and Windows (`\r\n`) line endings.
 - Toggle the separator between **Pipe `|`** (default) and **Comma `,`**.
 - The badge shows the count of valid (non-empty) lines, or `Unavailable` if the backend cannot be reached.
