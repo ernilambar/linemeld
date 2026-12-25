@@ -7,9 +7,9 @@
 #include "linelet_native.h"
 
 static NSWindow *g_window = nil;
-static id<NSApplicationDelegate, NSWindowDelegate> g_delegate = nil;
+static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate> g_delegate = nil;
 
-@interface LineletAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
+@interface LineletAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate>
 @end
 
 @implementation LineletAppDelegate
@@ -24,6 +24,27 @@ static id<NSApplicationDelegate, NSWindowDelegate> g_delegate = nil;
     [NSApp terminate:nil];
 }
 
+- (void)webView:(WKWebView *)webView
+    decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction
+                    decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    (void)webView;
+    NSURL *url = navigationAction.request.URL;
+    if (url == nil) {
+        decisionHandler(WKNavigationActionPolicyAllow);
+        return;
+    }
+    NSString *scheme = url.scheme.lowercaseString;
+    NSString *host = url.host.lowercaseString;
+    BOOL isHttp = [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
+    BOOL isLocal = [host isEqualToString:@"127.0.0.1"] || [host isEqualToString:@"localhost"];
+    if (isHttp && !isLocal) {
+        [[NSWorkspace sharedWorkspace] openURL:url];
+        decisionHandler(WKNavigationActionPolicyCancel);
+        return;
+    }
+    decisionHandler(WKNavigationActionPolicyAllow);
+}
+
 @end
 
 static void install_menus(NSString *title) {
@@ -33,6 +54,10 @@ static void install_menus(NSString *title) {
     NSMenuItem *appItem = [[NSMenuItem alloc] init];
     [menubar addItem:appItem];
     NSMenu *appMenu = [[NSMenu alloc] initWithTitle:title];
+    [appMenu addItemWithTitle:[@"About " stringByAppendingString:title]
+                       action:@selector(orderFrontStandardAboutPanel:)
+                keyEquivalent:@""];
+    [appMenu addItem:[NSMenuItem separatorItem]];
     [appMenu addItemWithTitle:[@"Hide " stringByAppendingString:title]
                        action:@selector(hide:)
                 keyEquivalent:@"h"];
@@ -125,6 +150,7 @@ int32_t linelet_webview_open(
         WKWebView *web = [[WKWebView alloc] initWithFrame:window.contentView.bounds
                                             configuration:config];
         web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        web.navigationDelegate = delegate;
         [window.contentView addSubview:web];
         [web loadRequest:[NSURLRequest requestWithURL:url]];
 

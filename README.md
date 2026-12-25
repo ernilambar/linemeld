@@ -19,6 +19,7 @@ All processing stays local to the machine: the backend listens on the loopback i
 - **Copy** copies the output to the clipboard (disabled when the output is empty) and shows "Copied!" for 2 seconds. A failed clipboard write shows "Copy failed".
 - `Cmd + Enter` copies the output from anywhere in the window. With empty output it does nothing (and never inserts a newline).
 - **Clear** empties the input and output and refocuses the input. The selected separator is kept.
+- **About** opens a dialog showing the app name, version, platform, and stack. The native app menu also has **About Linelet**, which opens the standard macOS About panel, and links to external sites open in the default browser.
 - Input text is saved locally as you type and restored the next time the app opens (`~/Library/Application Support/Linelet/input.txt`; override the directory with `LINELET_DATA_DIR`).
 
 Values are joined as-is: separator characters inside a line are not escaped or quoted.
@@ -78,7 +79,7 @@ This builds the frontend, compiles the Blood backend with the WKWebView native s
 
 To install the build into `/Applications` and relaunch it (useful for testing the Dock icon and clipboard from a real bundle), run `pnpm app:dev`. For contributor setup, local build details, tests, and the quality gate, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). `build-app.sh` stamps the `version` from `package.json` into `CFBundleShortVersionString` and bundles `assets/icon.icns`. The icon master is `assets/icon.svg`; regenerate the `.icns` and preview with `python3 scripts/make-icon.py`.
+The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). `package.json` is the single source for the app version: `build-app.sh` stamps it into `CFBundleShortVersionString` and Vite injects it into the frontend as `__APP_VERSION__`. The build bundles `assets/icon.icns`; the icon master is `assets/icon.svg`; regenerate the `.icns` and preview with `python3 scripts/make-icon.py`.
 
 CI uses two workflows:
 

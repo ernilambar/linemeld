@@ -1,5 +1,15 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import appIcon from '../assets/icon.svg';
+  import {
+    APP_DESCRIPTION,
+    APP_NAME,
+    APP_PLATFORM,
+    APP_REPOSITORY_URL,
+    APP_STACK,
+    APP_TAGLINE,
+    APP_VERSION,
+  } from './lib/about';
   import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import { SEPARATORS, transformInput, type Separator } from './lib/transform';
 
@@ -18,7 +28,10 @@
   let restored = $state(false);
   let dirty = $state(false);
   let feedback = $state<CopyFeedback>('idle');
+  let aboutOpen = $state(false);
   let inputEl: HTMLTextAreaElement | undefined;
+  let aboutDialogEl: HTMLDialogElement | undefined;
+  let aboutCloseEl: HTMLButtonElement | undefined;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingSave: string | undefined;
   let saving = false;
@@ -81,6 +94,18 @@
   });
   onDestroy(() => clearTimeout(feedbackTimer));
 
+  // Keep the native modal dialog in sync with the About button and Escape/close events.
+  $effect(() => {
+    const dialog = aboutDialogEl;
+    if (!dialog) return;
+    if (aboutOpen && !dialog.open) {
+      dialog.showModal();
+      aboutCloseEl?.focus();
+    } else if (!aboutOpen && dialog.open) {
+      dialog.close();
+    }
+  });
+
   // Persist edits through the backend, serialized so the latest value wins.
   $effect(() => {
     const value = input;
@@ -142,9 +167,22 @@
   }
 
   function handleKeydown(event: KeyboardEvent) {
+    if (aboutOpen) return;
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
     event.preventDefault();
     void copyOutput();
+  }
+
+  function openAbout() {
+    aboutOpen = true;
+  }
+
+  function closeAbout() {
+    aboutOpen = false;
+  }
+
+  function handleAboutDialogClick(event: MouseEvent) {
+    if (event.target === event.currentTarget) aboutOpen = false;
   }
 
   function clearAll() {
@@ -161,14 +199,25 @@
 <main class="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
   <header class="flex flex-wrap items-center justify-between gap-2">
     <div>
-      <h1 class="text-xl font-semibold tracking-tight text-zinc-50">Linelet</h1>
-      <p class="text-sm text-zinc-400">Newline list to single-line delimited string</p>
+      <h1 class="text-xl font-semibold tracking-tight text-zinc-50">{APP_NAME}</h1>
+      <p class="text-sm text-zinc-400">{APP_TAGLINE}</p>
     </div>
-    <span
-      class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs text-zinc-400"
-    >
-      {shortcutLabel}
-    </span>
+    <div class="flex items-center gap-2">
+      <span
+        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs text-zinc-400"
+      >
+        {shortcutLabel}
+      </span>
+      <button
+        type="button"
+        onclick={openAbout}
+        aria-haspopup="dialog"
+        aria-label="About Linelet"
+        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
+      >
+        About
+      </button>
+    </div>
   </header>
 
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -294,3 +343,53 @@
     </div>
   </section>
 </main>
+
+<dialog
+  bind:this={aboutDialogEl}
+  onclose={() => (aboutOpen = false)}
+  onclick={handleAboutDialogClick}
+  aria-labelledby="about-title"
+  class="m-auto w-[min(27rem,calc(100vw-2rem))] rounded-2xl border border-zinc-800 bg-zinc-900 p-0 text-zinc-100 shadow-2xl shadow-black/60 backdrop:bg-black/70"
+>
+  <div class="flex flex-col items-center gap-3 px-6 pb-6 pt-8 text-center">
+    <img src={appIcon} alt="" class="size-20 rounded-[22%] shadow-lg shadow-black/40" />
+    <div class="flex items-center gap-2">
+      <h2 id="about-title" class="text-xl font-semibold tracking-tight text-zinc-50">
+        {APP_NAME}
+      </h2>
+      <span
+        class="rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-0.5 font-mono text-xs text-zinc-300"
+      >
+        v{APP_VERSION}
+      </span>
+    </div>
+    <p class="text-sm text-zinc-300">{APP_TAGLINE}</p>
+    <p class="text-sm leading-relaxed text-zinc-400">{APP_DESCRIPTION}</p>
+  </div>
+
+  <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-zinc-800 px-6 py-4 text-sm">
+    <dt class="text-zinc-500">Platform</dt>
+    <dd class="text-right text-zinc-300">{APP_PLATFORM}</dd>
+    <dt class="text-zinc-500">Built with</dt>
+    <dd class="text-right text-zinc-300">{APP_STACK}</dd>
+  </dl>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 px-6 py-4">
+    <a
+      href={APP_REPOSITORY_URL}
+      target="_blank"
+      rel="noreferrer"
+      class="text-sm text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-zinc-100"
+    >
+      github.com/ernilambar/linelet
+    </a>
+    <button
+      type="button"
+      bind:this={aboutCloseEl}
+      onclick={closeAbout}
+      class="rounded-md bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+    >
+      Close
+    </button>
+  </div>
+</dialog>
