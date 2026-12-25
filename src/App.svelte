@@ -16,7 +16,7 @@
 
   type CopyFeedback = 'idle' | 'copied' | 'failed';
 
-  const PLACEHOLDER = 'apple\nbanana\ncherry';
+  const PLACEHOLDER = 'Paste or type one item per line';
   const separatorNames: Record<Separator, string> = { '|': 'Pipe', ',': 'Comma' };
   const appearanceNames: Record<Appearance, string> = {
     system: 'System',
@@ -275,12 +275,20 @@
 <main class="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
   <section class="grid flex-1 grid-cols-1 gap-4" aria-label="Workspace">
     <div class="flex flex-col gap-2">
-      <label
-        for="input"
-        class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
-      >
-        Input
-      </label>
+      <div class="flex items-center justify-between gap-2">
+        <label
+          for="input"
+          class="text-sm font-medium text-zinc-300 light:text-zinc-700"
+        >
+          Lines
+        </label>
+        <span
+          class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
+          aria-live="polite"
+        >
+          {countLabel}
+        </span>
+      </div>
       <textarea
         id="input"
         bind:this={inputEl}
@@ -290,13 +298,7 @@
         spellcheck="false"
         class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 font-mono text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-white light:text-zinc-900 light:placeholder:text-zinc-400 light:focus:border-zinc-400 light:focus:ring-zinc-200"
       ></textarea>
-      <div class="flex items-center justify-between gap-2">
-        <span
-          class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
-          aria-live="polite"
-        >
-          {countLabel}
-        </span>
+      <div class="flex items-center justify-end gap-2">
         <button
           type="button"
           onclick={clearAll}
@@ -311,9 +313,9 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <label
           for="output"
-          class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
+          class="text-sm font-medium text-zinc-300 light:text-zinc-700"
         >
-          Output
+          Result
         </label>
         <div class="flex flex-wrap items-center gap-3">
           <span id="separator-label" class="text-sm text-zinc-400 light:text-zinc-600">Join with</span>
@@ -389,7 +391,7 @@
         id="output"
         readonly
         value={output}
-        placeholder="Output appears here"
+        placeholder="Result appears here"
         spellcheck="false"
         class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 font-mono text-sm leading-relaxed text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-zinc-50 light:text-zinc-800 light:placeholder:text-zinc-400 light:focus:border-zinc-400 light:focus:ring-zinc-200"
       ></textarea>
