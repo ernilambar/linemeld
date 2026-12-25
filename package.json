@@ -1,22 +1,30 @@
 {
   "name": "linelet",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
   "description": "Convert newline lists to a single delimited line.",
-  "type": "module",
+  "homepage": "https://github.com/ernilambar/linelet",
+  "bugs": {
+    "url": "https://github.com/ernilambar/linelet/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ernilambar/linelet.git"
+  },
+  "license": "MIT",
   "author": {
     "name": "Nilambar Sharma",
     "url": "https://nilambar.net/"
   },
-  "license": "MIT",
+  "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "backend": "pnpm build && cd backend && LINELET_DIST=../dist LINELET_PORT=${LINELET_PORT:-8080} blood run -- --no-window",
     "app:build": "sh scripts/build-app.sh",
     "app:dev": "sh scripts/dev.sh",
+    "backend": "pnpm build && cd backend && LINELET_DIST=../dist LINELET_PORT=${LINELET_PORT:-8080} blood run -- --no-window",
+    "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "dev": "vite",
+    "preview": "vite preview",
     "test": "vitest run"
   },
   "devDependencies": {
