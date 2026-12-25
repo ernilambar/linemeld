@@ -5,7 +5,7 @@ A fast, keyboard-first utility that converts a newline-separated list into a sin
 ## Architecture
 
 - **Frontend** (`src/`): Svelte 5 SPA. Sends input and separator to the backend and handles UI state and clipboard copy.
-- **Backend** (`backend/`): Blood package. Serves the built frontend from `dist/`, exposes `/api/transform` and `/api/health` on `127.0.0.1`, and opens a native window through WKWebView.
+- **Backend** (`backend/`): Blood package. Serves the built frontend from `dist/`, exposes `/api/transform`, `/api/input`, `/api/settings`, and `/api/health` on `127.0.0.1`, and opens a native window through WKWebView.
 
 All processing stays local to the machine: the backend listens on the loopback interface only. The app targets macOS 15+ on Apple Silicon (arm64).
 
@@ -20,6 +20,7 @@ All processing stays local to the machine: the backend listens on the loopback i
 - `Cmd + Enter` copies the output from anywhere in the window. With empty output it does nothing (and never inserts a newline).
 - **Clear** empties the input and output and refocuses the input. The selected separator is kept.
 - **About** opens a dialog showing the app name, version, platform, and stack. The native app menu also has **About Linelet**, which opens the standard macOS About panel, and links to external sites open in the default browser.
+- **Settings** (or `Cmd + ,`, or **Settings…** in the native app menu) opens the settings panel. Appearance can be **System** (follows macOS, the default), **Light**, or **Dark**; the choice applies immediately and is persisted as JSON in `<data dir>/settings.json` (`~/Library/Application Support/Linelet/settings.json`; override the directory with `LINELET_DATA_DIR`).
 - Input text is saved locally as you type and restored the next time the app opens (`~/Library/Application Support/Linelet/input.txt`; override the directory with `LINELET_DATA_DIR`).
 
 Values are joined as-is: separator characters inside a line are not escaped or quoted.
@@ -36,6 +37,8 @@ The clipboard API requires a secure context; `http://127.0.0.1` qualifies.
 - `GET /api/health` returns `{ "ok": true }`.
 - `GET /api/input` returns `{ "input": string }` from the local store.
 - `PUT /api/input` (or `POST /api/input` for `sendBeacon`) with `{ "input": string }` atomically saves the text and returns `204`; invalid bodies return `422`, write failures return `500`.
+- `GET /api/settings` returns `{ "appearance": "system" | "light" | "dark" }` from `settings.json` (defaults to `system` when missing, malformed, or unsupported).
+- `PUT /api/settings` (or `POST /api/settings` for `sendBeacon`) with `{ "appearance": "system" | "light" | "dark" }` atomically saves the settings JSON and returns `204`; unsupported appearance values return `400`, invalid bodies return `422`, write failures return `500`.
 
 ## Development
 

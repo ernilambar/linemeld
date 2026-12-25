@@ -1,7 +1,13 @@
 @import "tailwindcss";
 
+@custom-variant light (&:where(.light, .light *));
+
 :root {
   color-scheme: dark;
+}
+
+:root.light {
+  color-scheme: light;
 }
 
 body {
@@ -10,4 +16,17 @@ body {
   background-color: #09090b;
   color: #fafafa;
   -webkit-font-smoothing: antialiased;
+}
+
+:root.light body {
+  background-color: #fafafa;
+  color: #18181b;
+}
+
+dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.7);
+}
+
+:root.light dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.4);
 }

@@ -10,7 +10,7 @@ priv struct Health {
     ok: bool
 }
 
-/// Loopback HTTP app: transform API, persisted input state, and static hosting.
+/// Loopback HTTP app: transform API, persisted input and settings, and static hosting.
 layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.Fs } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/api/health", 2u32)?
@@ -18,6 +18,9 @@ layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.
         b.add(.Get, "/api/input", 3u32)?
         b.add(.Put, "/api/input", 4u32)?
         b.add(.Post, "/api/input", 5u32)?
+        b.add(.Get, "/api/settings", 6u32)?
+        b.add(.Put, "/api/settings", 7u32)?
+        b.add(.Post, "/api/settings", 8u32)?
         b.add(.Get, "/*path", 0u32)?
     }
 
@@ -31,6 +34,9 @@ layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.
             3u32 => http.Response.json(200u16, load_input(data_dir)),
             4u32 => api_save_input(data_dir, req),
             5u32 => api_save_input(data_dir, req),
+            6u32 => http.Response.json(200u16, load_settings(data_dir)),
+            7u32 => api_save_settings(data_dir, req),
+            8u32 => api_save_settings(data_dir, req),
             _ => serve_static(dist_root, req),
         }
     }
@@ -78,6 +84,32 @@ priv fn api_save_input(data_dir: str, req: http.Request) -> http.Response needs 
     match move outcome {
         .Ok(()) => http.Response.no_content(),
         .Err(_) => http.Response.json(500u16, ApiError { error: "failed to save input" }),
+    }
+}
+
+priv fn api_save_settings(data_dir: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
+    let decoded: Result<Settings, http.Answered> = try {
+        Result.Ok(req.json<Settings>()?)
+    } catch {
+        err => Result.Err(err),
+    }
+    let payload: Settings = match move decoded {
+        .Ok(value) => value,
+        .Err(err) => return err.answer,
+    }
+    let appearance: str = payload.appearance
+    if !is_valid_appearance(appearance) {
+        return http.Response.json(400u16, ApiError { error: "appearance must be \"system\", \"light\", or \"dark\"" })
+    }
+    let outcome: Result<(), std.sys.IoError> = try {
+        save_settings(data_dir, payload)?
+        Result.Ok(())
+    } catch {
+        err => Result.Err(err),
+    }
+    match move outcome {
+        .Ok(()) => http.Response.no_content(),
+        .Err(_) => http.Response.json(500u16, ApiError { error: "failed to save settings" }),
     }
 }
 

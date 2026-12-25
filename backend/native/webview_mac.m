@@ -7,6 +7,7 @@
 #include "linelet_native.h"
 
 static NSWindow *g_window = nil;
+static WKWebView *g_webview = nil;
 static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate> g_delegate = nil;
 
 @interface LineletAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate>
@@ -22,6 +23,18 @@ static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate> g_deleg
 - (void)windowWillClose:(NSNotification *)notification {
     (void)notification;
     [NSApp terminate:nil];
+}
+
+- (void)showSettings:(id)sender {
+    (void)sender;
+    if (g_webview == nil) {
+        return;
+    }
+    [g_webview evaluateJavaScript:@"window.dispatchEvent(new Event('linelet:open-settings'))"
+                 completionHandler:^(id result, NSError *error) {
+                   (void)result;
+                   (void)error;
+                 }];
 }
 
 - (void)webView:(WKWebView *)webView
@@ -47,16 +60,22 @@ static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate> g_deleg
 
 @end
 
-static void install_menus(NSString *title) {
+static void install_menus(NSString *title, LineletAppDelegate *delegate) {
     NSMenu *menubar = [[NSMenu alloc] init];
     [NSApp setMainMenu:menubar];
 
     NSMenuItem *appItem = [[NSMenuItem alloc] init];
     [menubar addItem:appItem];
     NSMenu *appMenu = [[NSMenu alloc] initWithTitle:title];
-    [appMenu addItemWithTitle:[@"About " stringByAppendingString:title]
-                       action:@selector(orderFrontStandardAboutPanel:)
-                keyEquivalent:@""];
+    NSMenuItem *aboutItem = [appMenu addItemWithTitle:[@"About " stringByAppendingString:title]
+                                                action:@selector(orderFrontStandardAboutPanel:)
+                                         keyEquivalent:@""];
+    aboutItem.target = NSApp;
+    [appMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *settingsItem = [appMenu addItemWithTitle:@"Settings…"
+                                                   action:@selector(showSettings:)
+                                            keyEquivalent:@","];
+    settingsItem.target = delegate;
     [appMenu addItem:[NSMenuItem separatorItem]];
     [appMenu addItemWithTitle:[@"Hide " stringByAppendingString:title]
                        action:@selector(hide:)
@@ -124,7 +143,7 @@ int32_t linelet_webview_open(
         LineletAppDelegate *delegate = [[LineletAppDelegate alloc] init];
         app.delegate = delegate;
         g_delegate = delegate;
-        install_menus(title);
+        install_menus(title, delegate);
 
         const CGFloat w = width > 320 ? (CGFloat)width : 960.0;
         const CGFloat h = height > 240 ? (CGFloat)height : 640.0;
@@ -138,11 +157,7 @@ int32_t linelet_webview_open(
         window.title = title;
         window.minSize = NSMakeSize(640.0, 480.0);
         window.releasedWhenClosed = NO;
-        window.backgroundColor = [NSColor colorWithSRGBRed:9.0 / 255.0
-                                                     green:9.0 / 255.0
-                                                      blue:11.0 / 255.0
-                                                     alpha:1.0];
-        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        window.backgroundColor = [NSColor windowBackgroundColor];
         window.delegate = delegate;
 
         WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
@@ -158,7 +173,9 @@ int32_t linelet_webview_open(
         [window makeKeyAndOrderFront:nil];
         [app activateIgnoringOtherApps:YES];
         g_window = window;
+        g_webview = web;
         [app run];
+        g_webview = nil;
         g_window = nil;
         g_delegate = nil;
     }

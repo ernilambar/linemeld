@@ -1,0 +1,46 @@
+namespace linelet
+
+test "load_settings is default when persistence is unavailable or missing" {
+    provide { std.sys.MemFs } {
+        assert load_settings("").appearance == "system"
+        assert load_settings("/missing-state").appearance == "system"
+    }
+}
+
+test "save_settings writes JSON and load_settings round-trips" {
+    provide { std.sys.MemFs } {
+        save_settings("/state/nested", Settings { appearance: "dark" })?
+        let path: str = std.path.join("/state/nested", "settings.json")
+        assert std.sys.Fs.read_text(path)? == r#"{"appearance":"dark"}"#
+        assert load_settings("/state/nested").appearance == "dark"
+
+        save_settings("/state/nested", Settings { appearance: "light" })?
+        assert load_settings("/state/nested").appearance == "light"
+
+        save_settings("", Settings { appearance: "dark" })?
+        assert load_settings("").appearance == "system"
+    }
+}
+
+test "load_settings ignores malformed or unsupported stored values" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/bad")?
+        let path: str = std.path.join("/bad", "settings.json")
+        std.sys.Fs.write(path, std.bytes.of_str("{not json"))?
+        assert load_settings("/bad").appearance == "system"
+
+        std.sys.Fs.write(path, std.bytes.of_str(r#"{"appearance":"sepia"}"#))?
+        assert load_settings("/bad").appearance == "system"
+
+        std.sys.Fs.write(path, std.bytes.of_str("{}"))?
+        assert load_settings("/bad").appearance == "system"
+    }
+}
+
+test "appearance validation accepts only system, light, and dark" {
+    assert is_valid_appearance("system")
+    assert is_valid_appearance("light")
+    assert is_valid_appearance("dark")
+    assert !is_valid_appearance("")
+    assert !is_valid_appearance("sepia")
+}
