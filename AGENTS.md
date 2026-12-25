@@ -32,7 +32,7 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 
 ## Conventions
 
-- Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `join_lines`, `transform`, `Separator` validation): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
+- Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `dedupe_lines`, `quote_line`, `join_lines`, `transform`): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
 - `src/lib/transform.ts` is a thin API client for `POST /api/transform`; its tests mock `fetch`. Never duplicate parse/join logic in the frontend.
 - Input persistence lives in `backend/input_store.blood` (`load_input`, `save_input`, atomic writes) and `src/lib/persistence.ts` (`loadInput`, `saveInput`, `sendInputBeacon`). Default store: `~/Library/Application Support/Linemeld/input.txt`; `APP_DATA_DIR` overrides it.
 - Port selection lives in `backend/main.blood`: the backend binds a free loopback port by default (`--port` or `APP_PORT` fixes it). `pnpm backend` sets `APP_PORT_FILE=.backend-port` for the Vite dev proxy, which reads and watches that file in `vite.config.ts`.

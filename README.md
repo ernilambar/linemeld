@@ -9,23 +9,26 @@ Convert newline lists to a single delimited line.
 
 ## Features
 
-- Live output preview with a count of valid lines
+- Live output preview with a count of valid lines and duplicates removed
 - Copy the result with one click or `Cmd + Enter`
-- Handles Unix and Windows line endings; trims lines and ignores empty ones while preserving order and duplicates
-- Remembers input, appearance, and window state between launches
+- Handles Unix and Windows line endings; trims lines and ignores empty ones while preserving order
+- Join with pipe, comma, semicolon, space, tab, or any custom separator
+- Removes duplicates by default; optionally quotes each item
+- Remembers input, join options, appearance, and window state between launches
 - Light, dark, and system appearance modes
 - Runs entirely locally with no network requests, using a free loopback port per launch so instances do not conflict
 
 ## Usage
 
 1. Paste or type one value per line into the input box.
-2. Choose **Pipe `|`** (default) or **Comma `,`** as the separator.
-3. Check the live output preview and valid line count.
-4. Click **Copy** or press `Cmd + Enter` to copy the output.
-5. Click **Clear** to reset the input and output.
-6. Open **Settings** with `Cmd + ,` to choose **System**, **Light**, or **Dark** appearance.
+2. Choose a separator (**Pipe `|`** by default), or **Custom…** to type your own.
+3. Optionally pick a **Quotes** style or turn off **Remove duplicates** (on by default).
+4. Check the live output preview and valid line count.
+5. Click **Copy** or press `Cmd + Enter` to copy the output.
+6. Click **Clear** to reset the input and output.
+7. Open **Settings** with `Cmd + ,` to choose **System**, **Light**, or **Dark** appearance.
 
-Values are joined as-is; separator characters inside a line are not escaped or quoted. Your input, appearance choice, and window state are restored the next time the app opens.
+Separator characters inside a line are never escaped. With single quotes, embedded `'` is doubled (SQL style); with double quotes, embedded `"` and `\` are backslash-escaped (JSON style). Duplicates are matched exactly, including case, after trimming. Your input, join options, appearance choice, and window state are restored the next time the app opens.
 
 ## License
 

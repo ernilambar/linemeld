@@ -1,5 +1,7 @@
 namespace app
 
+const QUOTE_ERROR: str = "quote must be \"none\", \"single\", or \"double\""
+
 @derive(std.Json)
 priv struct ApiError {
     error: str
@@ -52,17 +54,15 @@ priv fn api_transform(req: http.Request) -> http.Response {
         .Ok(value) => value,
         .Err(err) => return err.answer,
     }
-    let separator: str = payload.separator
-    if !is_valid_separator(separator) {
-        return http.Response.json(400u16, ApiError { error: "separator must be \"|\" or \",\"" })
-    }
     let result: Option<TransformResult> = try {
-        Option.Some(transform(payload.input, separator)?)
+        Option.Some(transform(payload.input, payload.separator, payload.quote, payload.dedupe)?)
     } catch {
-        TransformError.InvalidSeparator => Option.None,
+        TransformError.InvalidQuote => Option.None,
     }
-    let body: TransformResult = result ?? TransformResult { lines: [], count: 0u64, output: "" }
-    http.Response.json(200u16, body)
+    match move result {
+        .Some(body) => http.Response.json(200u16, body),
+        .None => http.Response.json(400u16, ApiError { error: QUOTE_ERROR }),
+    }
 }
 
 priv fn api_save_input(data_dir: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
@@ -100,6 +100,9 @@ priv fn api_save_settings(data_dir: str, req: http.Request) -> http.Response nee
     let appearance: str = payload.appearance
     if !is_valid_appearance(appearance) {
         return http.Response.json(400u16, ApiError { error: "appearance must be \"system\", \"light\", or \"dark\"" })
+    }
+    if !is_valid_quote(payload.quote) {
+        return http.Response.json(400u16, ApiError { error: QUOTE_ERROR })
     }
     let outcome: Result<(), std.sys.IoError> = try {
         save_settings(data_dir, payload)?

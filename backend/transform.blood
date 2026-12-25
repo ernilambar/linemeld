@@ -5,6 +5,8 @@ namespace app
 pub struct TransformRequest {
     pub input: str = ""
     pub separator: str = "|"
+    pub quote: str = "none"
+    pub dedupe: bool = true
 }
 
 /// Response body for `POST /api/transform`.
@@ -12,13 +14,15 @@ pub struct TransformRequest {
 pub struct TransformResult {
     pub lines: Vec<str>
     pub count: u64
+    /// Number of repeated lines dropped; 0 when deduplication is off.
+    pub removed: u64
     pub output: str
 }
 
-/// Failure returned by [[transform]] for an unsupported separator.
+/// Failure returned by [[transform]] for an unsupported quote style.
 @derive(std.Eq, std.Show)
 pub enum TransformError {
-    InvalidSeparator,
+    InvalidQuote,
 }
 
 /// Whether `cp` is whitespace removed by ECMAScript `String.prototype.trim`
@@ -82,19 +86,58 @@ pub fn join_lines(lines: Vec<str>, separator: str) -> str {
     std.text.join(lines, separator)
 }
 
-/// Whether `separator` is one of the two supported output separators.
-pub fn is_valid_separator(separator: str) -> bool {
-    separator == "|" || separator == ","
+/// Drop repeated lines (exact match), keeping the first occurrence of each.
+pub fn dedupe_lines(lines: Vec<str>) -> Vec<str> {
+    let seen: Set<str> = Set.new<str>()
+    let unique: Vec<str> = []
+    for line in lines {
+        if seen.insert(line.clone()) {
+            unique.push(line.clone())
+        }
+    }
+    unique
 }
 
-/// Parse and join `input` in one pass. Fails [[TransformError.InvalidSeparator]]
-/// for an unsupported separator.
-pub fn transform(input: str, separator: str) -> TransformResult fails { TransformError } {
-    if !is_valid_separator(separator) {
-        fail TransformError.InvalidSeparator
+/// Whether `quote` is one of the supported quote styles.
+pub fn is_valid_quote(quote: str) -> bool {
+    quote == "none" || quote == "single" || quote == "double"
+}
+
+/// Wrap `line` in the given quote style. Single quotes are doubled (SQL style);
+/// double quotes and backslashes are backslash-escaped (JSON style).
+pub fn quote_line(line: str, quote: str) -> str {
+    if quote == "single" {
+        let escaped: str = line.replace("'", "''")
+        return "'${escaped}'"
+    }
+    if quote == "double" {
+        let escaped: str = line.replace("\\", "\\\\").replace("\"", "\\\"")
+        return "\"${escaped}\""
+    }
+    line.clone()
+}
+
+/// Parse, optionally dedupe, quote, and join `input` in one pass. `separator` may be
+/// any string. Fails [[TransformError.InvalidQuote]] for an unsupported quote style.
+pub fn transform(
+    input: str,
+    separator: str,
+    quote: str,
+    dedupe: bool,
+) -> TransformResult fails { TransformError } {
+    if !is_valid_quote(quote) {
+        fail TransformError.InvalidQuote
     }
     let lines: Vec<str> = parse_lines(input)
+    let parsed: u64 = lines.len()
+    if dedupe {
+        lines = dedupe_lines(lines)
+    }
     let count: u64 = lines.len()
-    let output: str = join_lines(lines, separator)
-    TransformResult { lines, count, output }
+    let quoted: Vec<str> = []
+    for line in lines {
+        quoted.push(quote_line(line, quote))
+    }
+    let output: str = join_lines(quoted, separator)
+    TransformResult { lines, count, removed: parsed - count, output }
 }

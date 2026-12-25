@@ -9,7 +9,10 @@ import {
   resolveAppearance,
   saveSettings,
   sendSettingsBeacon,
+  type AppSettings,
 } from './settings';
+
+const SAVED: AppSettings = { appearance: 'dark', separator: ', ', quote: 'single', dedupe: true };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -26,7 +29,12 @@ describe('appearance options', () => {
   it('offers system, light, and dark', () => {
     expect(APPEARANCES).toEqual(['system', 'light', 'dark']);
     expect(DEFAULT_APPEARANCE).toBe('system');
-    expect(DEFAULT_SETTINGS).toEqual({ appearance: 'system' });
+    expect(DEFAULT_SETTINGS).toEqual({
+      appearance: 'system',
+      separator: '|',
+      quote: 'none',
+      dedupe: true,
+    });
   });
 
   it('validates appearance values', () => {
@@ -52,10 +60,10 @@ describe('resolveAppearance', () => {
 
 describe('loadSettings', () => {
   it('gets persisted settings from the backend', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ appearance: 'dark' }));
+    const fetchMock = vi.fn(async () => jsonResponse(SAVED));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(loadSettings()).resolves.toEqual({ appearance: 'dark' });
+    await expect(loadSettings()).resolves.toEqual(SAVED);
     expect(fetchMock).toHaveBeenCalledWith('/api/settings');
   });
 
@@ -66,9 +74,12 @@ describe('loadSettings', () => {
   });
 
   it.each([
-    ['missing appearance', {}],
-    ['invalid appearance', { appearance: 'sepia' }],
-    ['non-string appearance', { appearance: 1 }],
+    ['missing appearance', { ...SAVED, appearance: undefined }],
+    ['invalid appearance', { ...SAVED, appearance: 'sepia' }],
+    ['non-string appearance', { ...SAVED, appearance: 1 }],
+    ['non-string separator', { ...SAVED, separator: 1 }],
+    ['invalid quote', { ...SAVED, quote: 'backtick' }],
+    ['non-boolean dedupe', { ...SAVED, dedupe: 'yes' }],
     ['non-object', 'dark'],
     ['null', null],
   ])('throws on malformed response (%s)', async (_label, body) => {
@@ -83,20 +94,20 @@ describe('saveSettings', () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await saveSettings({ appearance: 'light' });
+    await saveSettings(SAVED);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/settings');
     expect(init.method).toBe('PUT');
     expect(init.headers).toEqual({ 'content-type': 'application/json' });
-    expect(init.body).toBe(JSON.stringify({ appearance: 'light' }));
+    expect(init.body).toBe(JSON.stringify(SAVED));
   });
 
   it('throws when the backend rejects the request', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'bad' }, 500)));
 
-    await expect(saveSettings({ appearance: 'dark' })).rejects.toThrow('status 500');
+    await expect(saveSettings(SAVED)).rejects.toThrow('status 500');
   });
 });
 
@@ -105,12 +116,12 @@ describe('sendSettingsBeacon', () => {
     const sendBeacon = vi.fn(() => true);
     vi.stubGlobal('navigator', { sendBeacon });
 
-    sendSettingsBeacon({ appearance: 'dark' });
+    sendSettingsBeacon(SAVED);
 
     expect(sendBeacon).toHaveBeenCalledTimes(1);
     const [url, body] = sendBeacon.mock.calls[0] as unknown as [string, Blob];
     expect(url).toBe('/api/settings');
-    expect(await body.text()).toBe(JSON.stringify({ appearance: 'dark' }));
+    expect(await body.text()).toBe(JSON.stringify(SAVED));
   });
 });
 

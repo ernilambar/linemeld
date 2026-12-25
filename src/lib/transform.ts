@@ -1,11 +1,41 @@
-export type Separator = '|' | ',';
+export type Quote = 'none' | 'single' | 'double';
 
-export const SEPARATORS: readonly Separator[] = ['|', ','];
+export interface TransformOptions {
+  separator: string;
+  quote: Quote;
+  dedupe: boolean;
+}
+
+/** Preset separators; any other string is also accepted. */
+export const SEPARATORS: readonly { value: string; label: string }[] = [
+  { value: '|', label: 'Pipe |' },
+  { value: ',', label: 'Comma ,' },
+  { value: ', ', label: 'Comma + space' },
+  { value: ';', label: 'Semicolon ;' },
+  { value: ' ', label: 'Space' },
+  { value: '\t', label: 'Tab' },
+];
+
+export const QUOTES: readonly { value: Quote; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'single', label: "Single '" },
+  { value: 'double', label: 'Double "' },
+];
+
+export function isQuote(value: unknown): value is Quote {
+  return QUOTES.some((quote) => quote.value === value);
+}
+
+export function isPresetSeparator(separator: string): boolean {
+  return SEPARATORS.some((preset) => preset.value === separator);
+}
 
 /** Response returned by the Blood backend at `POST /api/transform`. */
 export interface TransformResult {
   lines: string[];
   count: number;
+  /** Number of repeated lines dropped; 0 when deduplication is off. */
+  removed: number;
   output: string;
 }
 
@@ -18,23 +48,25 @@ function isTransformResult(value: unknown): value is TransformResult {
     typeof record.count === 'number' &&
     Number.isInteger(record.count) &&
     record.count === record.lines.length &&
+    typeof record.removed === 'number' &&
+    Number.isInteger(record.removed) &&
     typeof record.output === 'string'
   );
 }
 
 /**
  * Ask the Blood backend to split `input` into trimmed, non-empty lines and join them
- * with `separator`. Abortable through `signal`.
+ * using `options`. Abortable through `signal`.
  */
 export async function transformInput(
   input: string,
-  separator: Separator,
+  { separator, quote, dedupe }: TransformOptions,
   signal?: AbortSignal,
 ): Promise<TransformResult> {
   const response = await fetch('/api/transform', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ input, separator }),
+    body: JSON.stringify({ input, separator, quote, dedupe }),
     signal,
   });
   if (!response.ok) {

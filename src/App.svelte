@@ -3,7 +3,7 @@
   import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import {
     APPEARANCES,
-    DEFAULT_APPEARANCE,
+    DEFAULT_SETTINGS,
     OPEN_SETTINGS_EVENT,
     applyAppearance,
     loadSettings,
@@ -11,13 +11,16 @@
     saveSettings,
     sendSettingsBeacon,
     type Appearance,
+    type AppSettings,
   } from './lib/settings';
-  import { SEPARATORS, transformInput, type Separator } from './lib/transform';
+  import { QUOTES, SEPARATORS, isPresetSeparator, transformInput, type Quote } from './lib/transform';
 
   type CopyFeedback = 'idle' | 'copied' | 'failed';
 
   const PLACEHOLDER = 'Paste or type one item per line';
-  const separatorNames: Record<Separator, string> = { '|': 'Pipe', ',': 'Comma' };
+  const CUSTOM = 'custom';
+  const fieldClass =
+    'rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-sm text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 light:border-zinc-300 light:bg-white light:text-zinc-900 light:focus-visible:ring-zinc-500';
   const appearanceNames: Record<Appearance, string> = {
     system: 'System',
     light: 'Light',
@@ -29,17 +32,18 @@
       : undefined;
 
   let input = $state('');
-  let separator = $state<Separator>('|');
   let count = $state(0);
+  let removed = $state(0);
   let output = $state('');
   let unavailable = $state(false);
   let restored = $state(false);
   let dirty = $state(false);
   let feedback = $state<CopyFeedback>('idle');
-  let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
-  let settingsLoaded = false;
-  let settingsDirty = false;
-  let pendingSettings: Appearance | undefined;
+  let settings = $state.raw<AppSettings>(DEFAULT_SETTINGS);
+  // Kept separate from the value so typing a preset (e.g. ",") does not close the custom field.
+  let customSeparator = $state(false);
+  let settingsLoaded = $state(false);
+  let pendingSettings: AppSettings | undefined;
   let savingSettings = false;
   let systemPrefersDark = $state(darkQuery?.matches ?? false);
   let settingsOpen = $state(false);
@@ -53,8 +57,11 @@
 
   const rowCount = $derived(input.split('\n').length);
   const rowNumbers = $derived(Array.from({ length: rowCount }, (_, i) => i + 1).join('\n'));
+  const removedLabel = $derived(
+    removed > 0 ? `, ${removed} ${removed === 1 ? 'duplicate' : 'duplicates'} removed` : '',
+  );
   const countLabel = $derived(
-    unavailable ? 'Unavailable' : `${count} ${count === 1 ? 'item' : 'items'}`,
+    unavailable ? 'Unavailable' : `${count} ${count === 1 ? 'item' : 'items'}${removedLabel}`,
   );
   const copyLabel = $derived(
     feedback === 'copied' ? 'Copied!' : feedback === 'failed' ? 'Copy failed' : 'Copy',
@@ -66,7 +73,7 @@
         ? 'bg-red-400 text-red-950 hover:bg-red-300 light:bg-red-500 light:text-white light:hover:bg-red-600'
         : 'bg-zinc-100 text-zinc-950 hover:bg-white light:bg-zinc-900 light:text-zinc-50 light:hover:bg-zinc-800',
   );
-  const resolvedAppearance = $derived(resolveAppearance(appearance, systemPrefersDark));
+  const resolvedAppearance = $derived(resolveAppearance(settings.appearance, systemPrefersDark));
 
   async function drainSaves() {
     if (saving) return;
@@ -106,7 +113,7 @@
     window.addEventListener(OPEN_SETTINGS_EVENT, handleOpenSettings);
     const handlePageHide = () => {
       if (restored) sendInputBeacon(input);
-      if (settingsLoaded) sendSettingsBeacon({ appearance });
+      if (settingsLoaded) sendSettingsBeacon(settings);
     };
     window.addEventListener('pagehide', handlePageHide);
     void (async () => {
@@ -121,10 +128,10 @@
     })();
     void (async () => {
       try {
-        const saved = await loadSettings();
-        if (!settingsDirty) appearance = saved.appearance;
+        settings = await loadSettings();
+        customSeparator = !isPresetSeparator(settings.separator);
       } catch {
-        // Keep the default appearance when persisted settings cannot be loaded.
+        // Keep the defaults when persisted settings cannot be loaded.
       } finally {
         settingsLoaded = true;
       }
@@ -168,24 +175,26 @@
     queueSave(value);
   });
 
-  // Ask the Blood backend for the transformed output whenever input or separator changes.
+  // Ask the Blood backend for the transformed output whenever input or join options change.
   // Cleanup aborts the in-flight request so stale responses never overwrite newer state.
   $effect(() => {
     const currentInput = input;
-    const currentSeparator = separator;
+    const { separator, quote, dedupe } = settings;
     const controller = new AbortController();
     let active = true;
 
-    transformInput(currentInput, currentSeparator, controller.signal)
+    transformInput(currentInput, { separator, quote, dedupe }, controller.signal)
       .then((result) => {
         if (!active) return;
         count = result.count;
+        removed = result.removed;
         output = result.output;
         unavailable = false;
       })
       .catch((error: unknown) => {
         if (!active || (error instanceof DOMException && error.name === 'AbortError')) return;
         count = 0;
+        removed = 0;
         output = '';
         unavailable = true;
       });
@@ -248,7 +257,7 @@
       const value = pendingSettings;
       pendingSettings = undefined;
       try {
-        await saveSettings({ appearance: value });
+        await saveSettings(value);
       } catch {
         // Keep UI responsive; the next change or pagehide beacon retries the latest value.
       }
@@ -256,11 +265,15 @@
     savingSettings = false;
   }
 
-  function selectAppearance(value: Appearance) {
-    appearance = value;
-    settingsDirty = true;
-    pendingSettings = value;
+  function updateSettings(changes: Partial<AppSettings>) {
+    settings = { ...settings, ...changes };
+    pendingSettings = settings;
     void drainSettingsSaves();
+  }
+
+  function selectSeparator(value: string) {
+    customSeparator = value === CUSTOM;
+    if (!customSeparator) updateSettings({ separator: value });
   }
 
   function handleDialogClick(event: MouseEvent) {
@@ -342,27 +355,52 @@
           Result
         </label>
         <div class="flex flex-wrap items-center gap-3">
-          <span id="separator-label" class="text-sm text-zinc-400 light:text-zinc-600">Join with</span>
-          <fieldset
-            aria-labelledby="separator-label"
-            class="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-1 light:border-zinc-200 light:bg-white"
-          >
-            {#each SEPARATORS as sep (sep)}
-              <label class="relative cursor-pointer select-none">
-                <input
-                  type="radio"
-                  name="separator"
-                  value={sep}
-                  bind:group={separator}
-                  class="peer sr-only"
-                />
-                <span
-                  class="block rounded-md px-3 py-1 text-sm font-medium text-zinc-400 transition-colors peer-checked:bg-zinc-100 peer-checked:text-zinc-950 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400 light:text-zinc-600 light:peer-checked:bg-zinc-900 light:peer-checked:text-zinc-50 light:peer-focus-visible:ring-zinc-500"
-                >
-                  <span class="font-mono">{sep}</span> {separatorNames[sep]}
-                </span>
-              </label>
-            {/each}
+          <fieldset disabled={!settingsLoaded} class="flex flex-wrap items-center gap-3">
+            <legend class="sr-only">Join options</legend>
+            <label class="flex items-center gap-2 text-sm text-zinc-400 light:text-zinc-600">
+              Join with
+              <select
+                value={customSeparator ? CUSTOM : settings.separator}
+                onchange={(event) => selectSeparator(event.currentTarget.value)}
+                class={fieldClass}
+              >
+                {#each SEPARATORS as { value, label } (value)}
+                  <option {value}>{label}</option>
+                {/each}
+                <option value={CUSTOM}>Custom…</option>
+              </select>
+            </label>
+            {#if customSeparator}
+              <input
+                type="text"
+                value={settings.separator}
+                oninput={(event) => updateSettings({ separator: event.currentTarget.value })}
+                aria-label="Custom separator"
+                autocomplete="off"
+                spellcheck="false"
+                class="w-20 font-mono {fieldClass}"
+              />
+            {/if}
+            <label class="flex items-center gap-2 text-sm text-zinc-400 light:text-zinc-600">
+              Quotes
+              <select
+                value={settings.quote}
+                onchange={(event) => updateSettings({ quote: event.currentTarget.value as Quote })}
+                class={fieldClass}
+              >
+                {#each QUOTES as { value, label } (value)}
+                  <option {value}>{label}</option>
+                {/each}
+              </select>
+            </label>
+            <label class="flex items-center gap-2 text-sm text-zinc-400 light:text-zinc-600">
+              <input
+                type="checkbox"
+                checked={settings.dedupe}
+                onchange={(event) => updateSettings({ dedupe: event.currentTarget.checked })}
+              />
+              Remove duplicates
+            </label>
           </fieldset>
           <button
             type="button"
@@ -459,8 +497,9 @@
               type="radio"
               name="appearance"
               value={option}
-              checked={appearance === option}
-              onchange={() => selectAppearance(option)}
+              checked={settings.appearance === option}
+              disabled={!settingsLoaded}
+              onchange={() => updateSettings({ appearance: option })}
               class="peer sr-only"
             />
             <span
