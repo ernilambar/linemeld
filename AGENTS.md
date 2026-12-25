@@ -2,7 +2,7 @@
 
 ## Overview
 
-Linelet converts newline lists to a single delimited line. It is a native macOS app for Apple Silicon (macOS 15+): a Svelte 5 SPA frontend served by a Blood backend that also opens a native WKWebView window. All processing stays local; the backend binds `127.0.0.1` only.
+Linelet converts newline lists to a single delimited line. It is a native macOS app for Apple Silicon (macOS 15+): a Svelte 5 SPA frontend served by a Blood backend that also opens a native WKWebView window. All processing stays local; the backend binds `127.0.0.1` only, using an OS-assigned free port by default.
 
 ## Setup
 
@@ -17,8 +17,8 @@ pnpm install
 All frontend commands run from the repository root; backend commands run from `backend/`.
 
 ```sh
-pnpm dev       # Vite dev server at http://localhost:5173 (proxies /api to :8080)
-pnpm backend   # build dist/ and run the Blood backend on http://127.0.0.1:8080 (--no-window)
+pnpm dev       # Vite dev server at http://localhost:5173 (proxies /api to the running backend)
+pnpm backend   # build dist/ and run the Blood backend on a free loopback port (--no-window)
 pnpm test      # Vitest frontend tests
 pnpm check     # svelte-check typecheck (Svelte + TypeScript)
 pnpm build     # production frontend build to dist/
@@ -35,6 +35,7 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 - Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `join_lines`, `transform`, `Separator` validation): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
 - `src/lib/transform.ts` is a thin API client for `POST /api/transform`; its tests mock `fetch`. Never duplicate parse/join logic in the frontend.
 - Input persistence lives in `backend/input_store.blood` (`load_input`, `save_input`, atomic writes) and `src/lib/persistence.ts` (`loadInput`, `saveInput`, `sendInputBeacon`). Default store: `~/Library/Application Support/Linelet/input.txt`; `LINELET_DATA_DIR` overrides it.
+- Port selection lives in `backend/main.blood`: the backend binds a free loopback port by default (`--port` or `LINELET_PORT` fixes it). `pnpm backend` sets `LINELET_PORT_FILE=.linelet-port` for the Vite dev proxy, which reads and watches that file in `vite.config.ts`.
 - Window frame and maximized-state persistence lives in `backend/window_state.blood` (`load_window_state`, `save_window_state`), stored as `window.json` in the same data directory and applied/captured by the native shell.
 - HTTP routing and static hosting live in `backend/app.blood` (`ApiApp`: `/api/transform`, `/api/health`, `/api/input`, SPA fallback to `index.html`). Entry/wiring lives in `backend/main.blood`.
 - Native window FFI lives in `backend/native.blood` and `backend/native/webview_mac.m` (Objective-C WKWebView host), with the C ABI in `backend/native/linelet_native.h`.

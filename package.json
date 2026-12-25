@@ -20,7 +20,7 @@
   "scripts": {
     "app:build": "sh scripts/build-app.sh",
     "app:dev": "sh scripts/dev.sh",
-    "backend": "pnpm build && cd backend && LINELET_DIST=../dist LINELET_PORT=${LINELET_PORT:-8080} blood run -- --no-window",
+    "backend": "pnpm build && cd backend && LINELET_DIST=../dist LINELET_PORT_FILE=../.linelet-port blood run -- --no-window",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "dev": "vite",
@@ -32,6 +32,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^24.19.5",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "tailwindcss": "^4.3.5",

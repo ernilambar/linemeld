@@ -25,11 +25,11 @@ Stack: Svelte 5 (runes) · Vite · TypeScript · Tailwind CSS v4 · Vitest · Bl
 export PATH="$HOME/.blood/bin:$PATH"   # Blood toolchain installed in Prerequisites
 pnpm install
 pnpm build
-pnpm backend   # Blood backend on http://127.0.0.1:8080 (HTTP only)
-pnpm dev       # Vite dev server at http://localhost:5173, proxies /api to :8080
+pnpm backend   # Blood backend on a free loopback port (HTTP only)
+pnpm dev       # Vite dev server at http://localhost:5173, proxies /api to the running backend
 ```
 
-Set `LINELET_PORT` in both terminals to use another backend port (for example `LINELET_PORT=18080 pnpm backend`), or set `LINELET_BACKEND_URL` for the Vite proxy target.
+By default the backend binds an OS-assigned free loopback port, so parallel instances do not conflict. `pnpm backend` writes that port to `.linelet-port` for the Vite dev proxy; start either process first. Set `LINELET_PORT` in both terminals to force a fixed port (for example `LINELET_PORT=18080`), or set `LINELET_BACKEND_URL` for the Vite proxy target.
 
 For a single-process desktop run during development:
 
@@ -37,7 +37,7 @@ For a single-process desktop run during development:
 LINELET_DIST=dist backend/build/linelet   # after (cd backend && blood build -o build/linelet)
 ```
 
-Backend flags: `--no-window` serves HTTP only until interrupted; `--port N` picks a fixed port. Environment overrides: `LINELET_PORT`, `LINELET_DIST`, `LINELET_DATA_DIR`.
+Backend flags: `--no-window` serves HTTP only until interrupted; `--port N` picks a fixed port (default: OS-assigned free port). Environment overrides: `LINELET_PORT`, `LINELET_PORT_FILE` (write the bound port for tooling), `LINELET_DIST`, `LINELET_DATA_DIR`.
 
 ## Building the app locally
 

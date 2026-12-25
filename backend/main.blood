@@ -117,11 +117,31 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
 }
 
 priv fn serve(prep: Prepared) -> u8
-    needs { http.App, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, Native }
+    needs { http.App, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.sys.Stdio, std.sys.Fs, std.sys.Env, std.tasks.Tasks, Native }
     fails { std.sys.IoError, http.RouteConflict } {
     let listener: std.os.Fd = http.listen(prep.port)?
     defer std.sys.Net.close_quiet(move listener)
     let bound_port: u16 = std.sys.Net.local_port(listener)?
+    let port_file: str = match std.sys.Env.var_non_empty("LINELET_PORT_FILE") {
+        .Some(value) => value,
+        .None => "",
+    }
+    let port_text: str = "${bound_port}"
+    defer {
+        if port_file.len() > 0u64 {
+            let owned: bool = try {
+                std.sys.Fs.read_text(port_file)? == port_text
+            } catch {
+                _ => false,
+            }
+            if owned {
+                std.sys.Fs.remove(port_file) ?? ()
+            }
+        }
+    }
+    if port_file.len() > 0u64 {
+        std.sys.Fs.write_atomic(port_file, std.bytes.of_str(port_text))?
+    }
     let url: str = "http://127.0.0.1:${bound_port}/"
 
     if prep.no_window {

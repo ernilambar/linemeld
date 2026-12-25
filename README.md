@@ -14,7 +14,7 @@ Convert newline lists to a single delimited line.
 - Handles Unix and Windows line endings; trims lines and ignores empty ones while preserving order and duplicates
 - Remembers input, appearance, and window state between launches
 - Light, dark, and system appearance modes
-- Runs entirely locally with no network requests
+- Runs entirely locally with no network requests, using a free loopback port per launch so instances do not conflict
 
 ## Usage
 
