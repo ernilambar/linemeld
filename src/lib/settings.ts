@@ -8,7 +8,7 @@ export interface AppSettings {
 export const APPEARANCES: readonly Appearance[] = ['system', 'light', 'dark'];
 export const DEFAULT_APPEARANCE: Appearance = 'system';
 export const DEFAULT_SETTINGS: AppSettings = { appearance: DEFAULT_APPEARANCE };
-export const OPEN_SETTINGS_EVENT = 'linelet:open-settings';
+export const OPEN_SETTINGS_EVENT = 'open-settings';
 
 export function isAppearance(value: unknown): value is Appearance {
   return value === 'system' || value === 'light' || value === 'dark';

@@ -9,7 +9,7 @@ pub struct InputState {
 const INPUT_FILE: str = "input.txt"
 
 /// Default per-user data directory under `$HOME`.
-pub const DEFAULT_DATA_SUBDIR: str = "Library/Application Support/Linelet"
+pub const DEFAULT_DATA_SUBDIR: str = "Library/Application Support/${TITLE}"
 
 /// Whether persistence is enabled for `data_dir`.
 pub fn persistence_enabled(data_dir: str) -> bool {

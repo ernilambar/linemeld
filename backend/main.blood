@@ -1,6 +1,6 @@
 namespace linelet
 
-const TITLE: str = "Linelet"
+pub const TITLE: str = "Linelet"
 const WINDOW_WIDTH: i32 = 1040i32
 const WINDOW_HEIGHT: i32 = 760i32
 const TICK_MS: u64 = 25u64
@@ -25,7 +25,7 @@ pub fn main() -> u8 {
         let prep: Prepared = match move prepared {
             .Ok(value) => value,
             .Err(err) => {
-                report_io("linelet: startup failed", err)
+                report_io("${TITLE}: startup failed", err)
                 return 1u8
             },
         }
@@ -42,7 +42,7 @@ pub fn main() -> u8 {
             match move served {
                 .Ok(code) => code,
                 .Err(err) => {
-                    report_io("linelet: server failed", err)
+                    report_io("${TITLE}: server failed", err)
                     1u8
                 },
             }
@@ -62,7 +62,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
             no_window = true
         } else if arg == "--port" {
             if i + 1u64 >= args.len() {
-                report("linelet: --port requires a number")
+                report("${TITLE}: --port requires a number")
                 return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 2u8 }
             }
             i += 1u64
@@ -72,7 +72,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
                     port_set = true
                 },
                 .None => {
-                    report("linelet: invalid port: ${args[i]}")
+                    report("${TITLE}: invalid port: ${args[i]}")
                     return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 2u8 }
                 },
             }
@@ -84,7 +84,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
             match parse_port(raw) {
                 .Some(value) => port = value,
                 .None => {
-                    report("linelet: invalid LINELET_PORT: ${raw}")
+                    report("${TITLE}: invalid LINELET_PORT: ${raw}")
                     return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 2u8 }
                 },
             }
@@ -109,7 +109,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
         _ => false,
     }
     if !has_dist {
-        report("linelet: static assets not found at ${dist_root}")
+        report("${TITLE}: static assets not found at ${dist_root}")
         return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 1u8 }
     }
 
@@ -125,7 +125,7 @@ priv fn serve(prep: Prepared) -> u8
     let url: str = "http://127.0.0.1:${bound_port}/"
 
     if prep.no_window {
-        report("linelet: serving ${url}")
+        report("${TITLE}: serving ${url}")
         let signals = std.sys.Signals.open([std.sys.Signal.Int, std.sys.Signal.Term])?
         defer { std.sys.Signals.close(move signals) ?? () }
         http.serve_on_signals(
@@ -172,12 +172,12 @@ priv fn serve(prep: Prepared) -> u8
         let served: Result<(), std.sys.IoError> = std.tasks.Task.join<(), std.sys.IoError>(move server)
         match move served {
             .Ok(()) => (),
-            .Err(err) => report_io("linelet: server stopped with an error", err),
+            .Err(err) => report_io("${TITLE}: server stopped with an error", err),
         }
         rc
     }
     if window_rc != 0i32 {
-        report("linelet: failed to open window (code ${window_rc})")
+        report("${TITLE}: failed to open window (code ${window_rc})")
         return 1u8
     }
     let final_state: WindowState = WindowState {
@@ -195,7 +195,7 @@ priv fn serve(prep: Prepared) -> u8
     }
     match move saved {
         .Ok(()) => (),
-        .Err(err) => report_io("linelet: failed to save window state", err),
+        .Err(err) => report_io("${TITLE}: failed to save window state", err),
     }
     0u8
 }

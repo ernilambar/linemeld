@@ -186,7 +186,7 @@ static void linelet_stop_event_loop(void) {
     if (g_webview == nil) {
         return;
     }
-    [g_webview evaluateJavaScript:@"window.dispatchEvent(new Event('linelet:open-settings'))"
+    [g_webview evaluateJavaScript:@"window.dispatchEvent(new Event('open-settings'))"
                  completionHandler:^(id result, NSError *error) {
                    (void)result;
                    (void)error;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Linelet app icon.
+"""Generate the app icon.
 
 Renders the stacked-lines "L" lettermark on a dark squircle, resizes it into
 the standard .iconset sizes with `sips`, and packs `assets/icon.icns` with
