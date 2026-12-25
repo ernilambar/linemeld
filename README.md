@@ -73,11 +73,16 @@ This builds the frontend, compiles the Blood backend with the WKWebView native s
 - `release/Linelet.app` — ad-hoc signed app bundle (`Contents/MacOS/linelet` + `Contents/Resources/dist`)
 - `release/Linelet-macos-arm64.zip` — distributable archive
 
-The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). CI builds the same artifact on GitHub's `macos-15` arm64 runner via `.github/workflows/build-apps.yml`.
+The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). `build-app.sh` stamps the `version` from `package.json` into `CFBundleShortVersionString`.
+
+CI uses two workflows:
+
+- `.github/workflows/check.yml` — fast frontend checks on `ubuntu-latest`, then Blood backend checks and `pnpm app:build` on `macos-15` (path-filtered, draft PRs skipped, concurrent runs cancelled).
+- `.github/workflows/release.yml` — runs on `v*` tags or manual `workflow_dispatch`, verifies the tag matches `package.json` via `scripts/check-version.sh`, builds the app on `macos-15`, and creates or updates the GitHub release with `Linelet-macos-arm64.zip`.
 
 ## Deployment
 
-Ship `release/Linelet-macos-arm64.zip`. For web development only, `pnpm build` produces `dist/`, but the app requires the Blood API at `/api/transform`; static files alone are not functional.
+Ship `release/Linelet-macos-arm64.zip`. To cut a release, bump `version` in `package.json`, commit, then push a matching `vX.Y.Z` tag (or run the Release workflow manually). For web development only, `pnpm build` produces `dist/`, but the app requires the Blood API at `/api/transform`; static files alone are not functional.
 
 ## Stack
 

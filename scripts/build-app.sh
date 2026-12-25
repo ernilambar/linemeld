@@ -28,6 +28,12 @@ if ! command -v pnpm >/dev/null 2>&1; then
   exit 1
 fi
 
+VERSION=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n1)
+if [ -z "$VERSION" ]; then
+  echo "build-app: package.json has no version" >&2
+  exit 1
+fi
+
 RELEASE="$ROOT/release"
 mkdir -p "$RELEASE"
 
@@ -43,6 +49,7 @@ cp "$BIN" "$APP/Contents/MacOS/linelet"
 rm -f "$BIN"
 cp -R "$ROOT/dist" "$APP/Contents/Resources/dist"
 cp "$ROOT/packaging/macos/Info.plist" "$APP/Contents/Info.plist"
+/usr/bin/plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 
 if ! codesign --force --deep --sign - "$APP" >/dev/null 2>&1; then
   echo "build-app: ad-hoc codesign failed; app can still run locally" >&2
