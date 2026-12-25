@@ -1,32 +1,51 @@
 @import "tailwindcss";
 
-@custom-variant light (&:where(.light, .light *));
-
 :root {
   color-scheme: dark;
+  --pane: #1e1e1e;
+  --dialog: #2b2b2b;
+  --separator: rgb(255 255 255 / 0.12);
+  --label: rgb(255 255 255 / 0.85);
+  --secondary-label: rgb(255 255 255 / 0.55);
+  --tertiary-label: rgb(255 255 255 / 0.3);
 }
 
 :root.light {
   color-scheme: light;
+  --pane: #fff;
+  --dialog: #f2f2f2;
+  --separator: rgb(0 0 0 / 0.12);
+  --label: rgb(0 0 0 / 0.85);
+  --secondary-label: rgb(0 0 0 / 0.55);
+  --tertiary-label: rgb(0 0 0 / 0.3);
 }
 
-body {
-  margin: 0;
-  min-height: 100dvh;
-  background-color: #09090b;
-  color: #fafafa;
-  -webkit-font-smoothing: antialiased;
-}
+@layer base {
+  /* No background: the native window color shows through the transparent web view. */
+  body {
+    overflow: hidden;
+    color: var(--label);
+    font: 13px/1.4 -apple-system, system-ui, sans-serif;
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+  }
 
-:root.light body {
-  background-color: #fafafa;
-  color: #18181b;
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* Undo the Tailwind reset so WebKit draws standard macOS controls. */
+  button,
+  select,
+  input {
+    all: revert;
+    margin: 0;
+    font: 13px -apple-system, system-ui, sans-serif;
+  }
 }
 
 dialog::backdrop {
-  background-color: rgb(0 0 0 / 0.7);
-}
-
-:root.light dialog::backdrop {
-  background-color: rgb(0 0 0 / 0.4);
+  background-color: rgb(0 0 0 / 0.2);
 }

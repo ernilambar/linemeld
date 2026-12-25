@@ -9,6 +9,7 @@ import {
   resolveAppearance,
   saveSettings,
   sendSettingsBeacon,
+  syncWindowAppearance,
   type AppSettings,
 } from './settings';
 
@@ -134,5 +135,17 @@ describe('applyAppearance', () => {
     toggle.mockClear();
     applyAppearance('dark', { classList: { toggle } } as unknown as Element);
     expect(toggle).toHaveBeenCalledWith('light', false);
+  });
+});
+
+describe('syncWindowAppearance', () => {
+  it('posts the preference to the native window', () => {
+    const postMessage = vi.fn();
+    syncWindowAppearance('dark', { webkit: { messageHandlers: { appearance: { postMessage } } } });
+    expect(postMessage).toHaveBeenCalledWith('dark');
+  });
+
+  it('does nothing outside the native window', () => {
+    expect(() => syncWindowAppearance('dark', {})).not.toThrow();
   });
 });

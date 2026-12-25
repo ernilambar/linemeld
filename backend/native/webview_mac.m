@@ -9,10 +9,12 @@
 
 static const CGFloat kMinWindowWidth = 640.0;
 static const CGFloat kMinWindowHeight = 480.0;
+static const NSTimeInterval kShowWindowTimeout = 2.0;
+static NSString *const kAppearanceMessage = @"appearance";
 
 static NSWindow *g_window = nil;
 static WKWebView *g_webview = nil;
-static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate> g_delegate = nil;
+static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler> g_delegate = nil;
 static shell_window_state *g_state = NULL;
 static NSRect g_normal_frame;
 static BOOL g_has_normal_frame = NO;
@@ -131,7 +133,28 @@ static void shell_stop_event_loop(void) {
     [NSApp postEvent:wake atStart:YES];
 }
 
-@interface ShellAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate>
+// Drops browser-only entries (Reload, Back, ...) from the web view's context menu.
+@interface ShellWebView : WKWebView
+@end
+
+@implementation ShellWebView
+
+- (void)willOpenMenu:(NSMenu *)menu withEvent:(NSEvent *)event {
+    [super willOpenMenu:menu withEvent:event];
+    NSSet<NSString *> *browserItems = [NSSet setWithObjects:@"WKMenuItemIdentifierReload",
+                                                            @"WKMenuItemIdentifierGoBack",
+                                                            @"WKMenuItemIdentifierGoForward",
+                                                            nil];
+    for (NSMenuItem *item in [menu.itemArray copy]) {
+        if (item.identifier != nil && [browserItems containsObject:item.identifier]) {
+            [menu removeItem:item];
+        }
+    }
+}
+
+@end
+
+@interface ShellAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler>
 @end
 
 @implementation ShellAppDelegate
@@ -181,16 +204,48 @@ static void shell_stop_event_loop(void) {
     return newFrame;
 }
 
+- (void)dispatchWebEvent:(NSString *)name {
+    NSString *script =
+        [NSString stringWithFormat:@"window.dispatchEvent(new Event('%@'))", name];
+    [g_webview evaluateJavaScript:script completionHandler:nil];
+}
+
 - (void)showSettings:(id)sender {
     (void)sender;
-    if (g_webview == nil) {
+    [self dispatchWebEvent:@"open-settings"];
+}
+
+- (void)copyResult:(id)sender {
+    (void)sender;
+    [self dispatchWebEvent:@"copy-result"];
+}
+
+- (void)clearInput:(id)sender {
+    (void)sender;
+    [self dispatchWebEvent:@"clear-input"];
+}
+
+- (void)showWindow {
+    if (g_window == nil || g_window.visible || g_window.miniaturized) {
         return;
     }
-    [g_webview evaluateJavaScript:@"window.dispatchEvent(new Event('open-settings'))"
-                 completionHandler:^(id result, NSError *error) {
-                   (void)result;
-                   (void)error;
-                 }];
+    [g_window makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+}
+
+// The page reports its appearance once settings load, so the window first
+// appears with content and in the right colors.
+- (void)userContentController:(WKUserContentController *)userContentController
+      didReceiveScriptMessage:(WKScriptMessage *)message {
+    (void)userContentController;
+    if ([message.body isEqual:@"light"]) {
+        NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    } else if ([message.body isEqual:@"dark"]) {
+        NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    } else {
+        NSApp.appearance = nil;
+    }
+    [self showWindow];
 }
 
 - (void)webView:(WKWebView *)webView
@@ -249,6 +304,14 @@ static void install_menus(NSString *title, ShellAppDelegate *delegate) {
                 keyEquivalent:@"q"];
     appItem.submenu = appMenu;
 
+    NSMenuItem *fileItem = [[NSMenuItem alloc] init];
+    [menubar addItem:fileItem];
+    NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
+    [fileMenu addItemWithTitle:@"Close Window"
+                        action:@selector(performClose:)
+                 keyEquivalent:@"w"];
+    fileItem.submenu = fileMenu;
+
     NSMenuItem *editItem = [[NSMenuItem alloc] init];
     [menubar addItem:editItem];
     NSMenu *editMenu = [[NSMenu alloc] initWithTitle:@"Edit"];
@@ -262,7 +325,39 @@ static void install_menus(NSString *title, ShellAppDelegate *delegate) {
     [editMenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
     [editMenu addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
     [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    [editMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *copyResult = [editMenu addItemWithTitle:@"Copy Result"
+                                                 action:@selector(copyResult:)
+                                          keyEquivalent:@"\r"];
+    copyResult.target = delegate;
+    NSMenuItem *clearInput = [editMenu addItemWithTitle:@"Clear Lines"
+                                                 action:@selector(clearInput:)
+                                          keyEquivalent:@""];
+    clearInput.target = delegate;
     editItem.submenu = editMenu;
+
+    NSMenuItem *viewItem = [[NSMenuItem alloc] init];
+    [menubar addItem:viewItem];
+    NSMenu *viewMenu = [[NSMenu alloc] initWithTitle:@"View"];
+    NSMenuItem *fullScreen = [viewMenu addItemWithTitle:@"Enter Full Screen"
+                                                 action:@selector(toggleFullScreen:)
+                                          keyEquivalent:@"f"];
+    fullScreen.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
+    viewItem.submenu = viewMenu;
+
+    NSMenuItem *windowItem = [[NSMenuItem alloc] init];
+    [menubar addItem:windowItem];
+    NSMenu *windowMenu = [[NSMenu alloc] initWithTitle:@"Window"];
+    [windowMenu addItemWithTitle:@"Minimize"
+                          action:@selector(performMiniaturize:)
+                   keyEquivalent:@"m"];
+    [windowMenu addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
+    [windowMenu addItem:[NSMenuItem separatorItem]];
+    [windowMenu addItemWithTitle:@"Bring All to Front"
+                          action:@selector(arrangeInFront:)
+                   keyEquivalent:@""];
+    windowItem.submenu = windowMenu;
+    NSApp.windowsMenu = windowMenu;
 }
 
 int32_t shell_webview_open(
@@ -303,6 +398,7 @@ int32_t shell_webview_open(
         g_state = state;
         g_state_captured = NO;
         g_has_normal_frame = NO;
+        NSWindow.allowsAutomaticWindowTabbing = NO;
         install_menus(title, delegate);
 
         const CGFloat w = width > 320 ? (CGFloat)width : 960.0;
@@ -318,6 +414,8 @@ int32_t shell_webview_open(
         window.minSize = NSMakeSize(kMinWindowWidth, kMinWindowHeight);
         window.releasedWhenClosed = NO;
         window.backgroundColor = [NSColor windowBackgroundColor];
+        window.titlebarAppearsTransparent = YES;
+        window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
         window.delegate = delegate;
 
         const BOOL restore_frame = shell_state_has_frame(state);
@@ -333,11 +431,15 @@ int32_t shell_webview_open(
 
         WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
         config.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
-        WKWebView *web = [[WKWebView alloc] initWithFrame:window.contentView.bounds
-                                            configuration:config];
+        [config.userContentController addScriptMessageHandler:delegate name:kAppearanceMessage];
+        ShellWebView *web = [[ShellWebView alloc] initWithFrame:window.contentView.bounds
+                                                  configuration:config];
+        // Let the window background show through; WKWebView has no public property for this.
+        [web setValue:@NO forKey:@"drawsBackground"];
         web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         web.navigationDelegate = delegate;
         [window.contentView addSubview:web];
+        window.initialFirstResponder = web;
         [web loadRequest:[NSURLRequest requestWithURL:url]];
 
         if (!restore_frame) {
@@ -349,9 +451,10 @@ int32_t shell_webview_open(
         }
         g_window = window;
         g_webview = web;
-        [window makeKeyAndOrderFront:nil];
-        [app activateIgnoringOtherApps:YES];
+        // Show the window even if the page never reports in.
+        [delegate performSelector:@selector(showWindow) withObject:nil afterDelay:kShowWindowTimeout];
         [app run];
+        [NSObject cancelPreviousPerformRequestsWithTarget:delegate];
         shell_capture_window_state(g_window);
         g_webview = nil;
         g_window = nil;

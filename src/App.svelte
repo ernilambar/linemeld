@@ -3,6 +3,8 @@
   import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import {
     APPEARANCES,
+    CLEAR_INPUT_EVENT,
+    COPY_RESULT_EVENT,
     DEFAULT_SETTINGS,
     OPEN_SETTINGS_EVENT,
     applyAppearance,
@@ -10,6 +12,7 @@
     resolveAppearance,
     saveSettings,
     sendSettingsBeacon,
+    syncWindowAppearance,
     type Appearance,
     type AppSettings,
   } from './lib/settings';
@@ -19,8 +22,8 @@
 
   const PLACEHOLDER = 'Paste or type one item per line';
   const CUSTOM = 'custom';
-  const fieldClass =
-    'rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-sm text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 light:border-zinc-300 light:bg-white light:text-zinc-900 light:focus-visible:ring-zinc-500';
+  const MIN_SPLIT = 20;
+  const MAX_SPLIT = 80;
   const appearanceNames: Record<Appearance, string> = {
     system: 'System',
     light: 'Light',
@@ -47,8 +50,12 @@
   let savingSettings = false;
   let systemPrefersDark = $state(darkQuery?.matches ?? false);
   let settingsOpen = $state(false);
+  // Share of the text area height given to the input pane, in percent.
+  let split = $state(50);
   let inputEl: HTMLTextAreaElement | undefined;
   let gutterEl: HTMLDivElement | undefined;
+  let inputPaneEl: HTMLDivElement | undefined;
+  let outputEl: HTMLTextAreaElement | undefined;
   let settingsDialogEl: HTMLDialogElement | undefined;
   let settingsCloseEl: HTMLButtonElement | undefined;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
@@ -64,14 +71,7 @@
     unavailable ? 'Unavailable' : `${count} ${count === 1 ? 'item' : 'items'}${removedLabel}`,
   );
   const copyLabel = $derived(
-    feedback === 'copied' ? 'Copied!' : feedback === 'failed' ? 'Copy failed' : 'Copy',
-  );
-  const copyButtonClass = $derived(
-    feedback === 'copied'
-      ? 'bg-emerald-400 text-emerald-950 hover:bg-emerald-300 light:bg-emerald-500 light:text-white light:hover:bg-emerald-600'
-      : feedback === 'failed'
-        ? 'bg-red-400 text-red-950 hover:bg-red-300 light:bg-red-500 light:text-white light:hover:bg-red-600'
-        : 'bg-zinc-100 text-zinc-950 hover:bg-white light:bg-zinc-900 light:text-zinc-50 light:hover:bg-zinc-800',
+    feedback === 'copied' ? 'Copied' : feedback === 'failed' ? 'Copy failed' : 'Copy',
   );
   const resolvedAppearance = $derived(resolveAppearance(settings.appearance, systemPrefersDark));
 
@@ -99,6 +99,27 @@
     if (gutterEl && inputEl) gutterEl.scrollTop = inputEl.scrollTop;
   }
 
+  function setSplit(value: number) {
+    split = Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, value));
+  }
+
+  function startSplitDrag(event: PointerEvent & { currentTarget: HTMLElement }) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function dragSplit(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId) || !inputPaneEl || !outputEl) return;
+    const { top, height } = inputPaneEl.getBoundingClientRect();
+    setSplit(((event.clientY - top) / (height + outputEl.offsetHeight)) * 100);
+  }
+
+  function handleSplitKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    setSplit(split + (event.key === 'ArrowUp' ? -5 : 5));
+  }
+
   function markDirty() {
     dirty = true;
   }
@@ -111,6 +132,14 @@
     darkQuery?.addEventListener('change', handleSystemAppearance);
     const handleOpenSettings = () => openSettings();
     window.addEventListener(OPEN_SETTINGS_EVENT, handleOpenSettings);
+    const handleCopyResult = () => {
+      if (!settingsOpen) void copyOutput();
+    };
+    window.addEventListener(COPY_RESULT_EVENT, handleCopyResult);
+    const handleClearInput = () => {
+      if (!settingsOpen) clearAll();
+    };
+    window.addEventListener(CLEAR_INPUT_EVENT, handleClearInput);
     const handlePageHide = () => {
       if (restored) sendInputBeacon(input);
       if (settingsLoaded) sendSettingsBeacon(settings);
@@ -139,6 +168,8 @@
     return () => {
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener(OPEN_SETTINGS_EVENT, handleOpenSettings);
+      window.removeEventListener(COPY_RESULT_EVENT, handleCopyResult);
+      window.removeEventListener(CLEAR_INPUT_EVENT, handleClearInput);
       darkQuery?.removeEventListener('change', handleSystemAppearance);
     };
   });
@@ -147,6 +178,11 @@
   // Apply the resolved appearance (system/light/dark) to the document root.
   $effect(() => {
     applyAppearance(resolvedAppearance);
+  });
+
+  // Match the native window to the saved preference; the first call also reveals the window.
+  $effect(() => {
+    if (settingsLoaded) syncWindowAppearance(settings.appearance);
   });
 
   // Keep the native modal dialog in sync with its button and Escape/close events.
@@ -292,180 +328,135 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<main class="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
-  <section class="grid flex-1 grid-cols-1 gap-4" aria-label="Workspace">
-    <div class="flex flex-col gap-2">
-      <div class="flex items-center justify-between gap-2">
-        <label
-          for="input"
-          class="text-sm font-medium text-zinc-300 light:text-zinc-700"
-        >
-          Lines
-        </label>
-        <span
-          class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
-          aria-live="polite"
-        >
-          {countLabel}
-        </span>
-      </div>
+<main class="flex h-dvh flex-col border-t border-(--separator)" aria-label="Workspace">
+  <div
+    bind:this={inputPaneEl}
+    class="flex min-h-0 basis-0 bg-(--pane) font-mono leading-relaxed"
+    style:flex-grow={split}
+  >
+    <div
+      class="relative shrink-0 border-r border-(--separator)"
+      style:width="calc({Math.max(2, String(rowCount).length)}ch + 1.25rem)"
+      aria-hidden="true"
+    >
+      <!-- Extra bottom padding keeps the last rows aligned when a horizontal scrollbar shows. -->
       <div
-        class="flex min-h-48 w-full flex-1 resize-y overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/60 font-mono text-sm leading-relaxed focus-within:border-zinc-500 focus-within:ring-2 focus-within:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-white light:focus-within:border-zinc-400 light:focus-within:ring-zinc-200"
-      >
-        <div
-          class="relative shrink-0 border-r border-zinc-800 light:border-zinc-200"
-          style:width="calc({Math.max(2, String(rowCount).length)}ch + 1.25rem)"
-          aria-hidden="true"
-        >
-          <!-- Extra bottom padding keeps the last rows aligned when a horizontal scrollbar shows. -->
-          <div
-            bind:this={gutterEl}
-            class="absolute inset-0 select-none overflow-hidden whitespace-pre px-2 pb-10 pt-3 text-right tabular-nums text-zinc-600 light:text-zinc-400"
-          >{rowNumbers}</div>
-        </div>
-        <textarea
-          id="input"
-          bind:this={inputEl}
-          bind:value={input}
-          oninput={markDirty}
-          onscroll={syncGutterScroll}
-          placeholder={PLACEHOLDER}
-          spellcheck="false"
-          wrap="off"
-          class="min-w-0 flex-1 resize-none overscroll-none bg-transparent p-3 text-zinc-100 placeholder:text-zinc-600 focus:outline-none light:text-zinc-900 light:placeholder:text-zinc-400"
-        ></textarea>
-      </div>
-      <div class="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onclick={clearAll}
-          class="rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-300 transition-colors hover:border-zinc-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500 light:border-zinc-300 light:text-zinc-700 light:hover:border-zinc-400 light:hover:text-zinc-900 light:focus-visible:ring-zinc-400"
-        >
-          Clear
-        </button>
-      </div>
+        bind:this={gutterEl}
+        class="absolute inset-0 overflow-hidden whitespace-pre px-2 pb-10 pt-2 text-right tabular-nums text-(--tertiary-label)"
+      >{rowNumbers}</div>
     </div>
+    <textarea
+      id="input"
+      bind:this={inputEl}
+      bind:value={input}
+      oninput={markDirty}
+      onscroll={syncGutterScroll}
+      placeholder={PLACEHOLDER}
+      aria-label="Lines"
+      spellcheck="false"
+      wrap="off"
+      class="min-w-0 flex-1 resize-none overscroll-none px-2.5 py-2 outline-none placeholder:text-(--tertiary-label)"
+    ></textarea>
+  </div>
 
-    <div class="flex flex-col gap-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <label
-          for="output"
-          class="text-sm font-medium text-zinc-300 light:text-zinc-700"
+  <!-- A focusable separator is the ARIA pattern for a window splitter. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div
+    role="separator"
+    tabindex="0"
+    aria-label="Resize panes"
+    aria-orientation="horizontal"
+    aria-valuenow={Math.round(split)}
+    aria-valuemin={MIN_SPLIT}
+    aria-valuemax={MAX_SPLIT}
+    onpointerdown={startSplitDrag}
+    onpointermove={dragSplit}
+    ondblclick={() => setSplit(50)}
+    onkeydown={handleSplitKeydown}
+    class="relative z-10 h-px shrink-0 cursor-row-resize touch-none bg-(--separator) outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:bg-[AccentColor]"
+  ></div>
+
+  <div
+    class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-(--separator) px-3 py-2"
+  >
+    <fieldset disabled={!settingsLoaded} class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <legend class="sr-only">Join options</legend>
+      <label class="flex items-center gap-1.5">
+        Join with
+        <select
+          value={customSeparator ? CUSTOM : settings.separator}
+          onchange={(event) => selectSeparator(event.currentTarget.value)}
         >
-          Result
-        </label>
-        <div class="flex flex-wrap items-center gap-3">
-          <fieldset disabled={!settingsLoaded} class="flex flex-wrap items-center gap-3">
-            <legend class="sr-only">Join options</legend>
-            <label class="flex items-center gap-2 text-sm text-zinc-400 light:text-zinc-600">
-              Join with
-              <select
-                value={customSeparator ? CUSTOM : settings.separator}
-                onchange={(event) => selectSeparator(event.currentTarget.value)}
-                class={fieldClass}
-              >
-                {#each SEPARATORS as { value, label } (value)}
-                  <option {value}>{label}</option>
-                {/each}
-                <option value={CUSTOM}>Custom…</option>
-              </select>
-            </label>
-            {#if customSeparator}
-              <input
-                type="text"
-                value={settings.separator}
-                oninput={(event) => updateSettings({ separator: event.currentTarget.value })}
-                aria-label="Custom separator"
-                autocomplete="off"
-                spellcheck="false"
-                class="w-20 font-mono {fieldClass}"
-              />
-            {/if}
-            <label class="flex items-center gap-2 text-sm text-zinc-400 light:text-zinc-600">
-              Quotes
-              <select
-                value={settings.quote}
-                onchange={(event) => updateSettings({ quote: event.currentTarget.value as Quote })}
-                class={fieldClass}
-              >
-                {#each QUOTES as { value, label } (value)}
-                  <option {value}>{label}</option>
-                {/each}
-              </select>
-            </label>
-            <label class="flex items-center gap-2 text-sm text-zinc-400 light:text-zinc-600">
-              <input
-                type="checkbox"
-                checked={settings.dedupe}
-                onchange={(event) => updateSettings({ dedupe: event.currentTarget.checked })}
-              />
-              Remove duplicates
-            </label>
-          </fieldset>
-          <button
-            type="button"
-            onclick={copyOutput}
-            disabled={!output}
-            class="inline-flex min-w-32 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 light:focus-visible:ring-zinc-500 light:disabled:bg-zinc-200 light:disabled:text-zinc-400 {copyButtonClass}"
-          >
-            {#if feedback === 'copied'}
-              <svg
-                viewBox="0 0 24 24"
-                class="size-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <path d="m5 13 4 4 10-10" />
-              </svg>
-              {copyLabel}
-            {:else if feedback === 'failed'}
-              <svg
-                viewBox="0 0 24 24"
-                class="size-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-              {copyLabel}
-            {:else}
-              <svg
-                viewBox="0 0 24 24"
-                class="size-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <rect x="9" y="9" width="11" height="11" rx="2" />
-                <path d="M5 15V6a2 2 0 0 1 2-2h9" />
-              </svg>
-              {copyLabel}
-            {/if}
-          </button>
-        </div>
-      </div>
-      <textarea
-        id="output"
-        readonly
-        value={output}
-        placeholder="Result appears here"
-        spellcheck="false"
-        class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 font-mono text-sm leading-relaxed text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-zinc-50 light:text-zinc-800 light:placeholder:text-zinc-400 light:focus:border-zinc-400 light:focus:ring-zinc-200"
-      ></textarea>
-      <span class="sr-only" role="status" aria-live="polite">
-        {feedback === 'copied'
-          ? 'Output copied to clipboard'
-          : feedback === 'failed'
-            ? 'Copy failed'
-            : ''}
-      </span>
+          {#each SEPARATORS as { value, label } (value)}
+            <option {value}>{label}</option>
+          {/each}
+          <option value={CUSTOM}>Custom…</option>
+        </select>
+      </label>
+      {#if customSeparator}
+        <input
+          type="text"
+          value={settings.separator}
+          oninput={(event) => updateSettings({ separator: event.currentTarget.value })}
+          aria-label="Custom separator"
+          autocomplete="off"
+          spellcheck="false"
+          class="w-16"
+        />
+      {/if}
+      <label class="flex items-center gap-1.5">
+        Quotes
+        <select
+          value={settings.quote}
+          onchange={(event) => updateSettings({ quote: event.currentTarget.value as Quote })}
+        >
+          {#each QUOTES as { value, label } (value)}
+            <option {value}>{label}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={settings.dedupe}
+          onchange={(event) => updateSettings({ dedupe: event.currentTarget.checked })}
+        />
+        Remove duplicates
+      </label>
+    </fieldset>
+    <div class="ml-auto flex items-center gap-2">
+      <button type="button" onclick={clearAll} disabled={!input}>Clear</button>
+      <button type="button" onclick={copyOutput} disabled={!output} class="min-w-24">
+        {copyLabel}
+      </button>
     </div>
-  </section>
+  </div>
+
+  <textarea
+    id="output"
+    bind:this={outputEl}
+    readonly
+    value={output}
+    placeholder="Result appears here"
+    aria-label="Result"
+    spellcheck="false"
+    class="min-h-0 w-full basis-0 resize-none overscroll-none bg-(--pane) px-2.5 py-2 font-mono leading-relaxed outline-none placeholder:text-(--tertiary-label)"
+    style:flex-grow={100 - split}
+  ></textarea>
+
+  <footer
+    class="flex h-6 shrink-0 items-center border-t border-(--separator) px-3 text-[11px] tabular-nums text-(--secondary-label)"
+  >
+    <span aria-live="polite">{countLabel}</span>
+  </footer>
+
+  <span class="sr-only" role="status" aria-live="polite">
+    {feedback === 'copied'
+      ? 'Output copied to clipboard'
+      : feedback === 'failed'
+        ? 'Copy failed'
+        : ''}
+  </span>
 </main>
 
 <dialog
@@ -473,57 +464,28 @@
   onclose={() => (settingsOpen = false)}
   onclick={handleDialogClick}
   aria-labelledby="settings-title"
-  class="m-auto w-[min(27rem,calc(100vw-2rem))] rounded-2xl border border-zinc-800 bg-zinc-900 p-0 text-zinc-100 shadow-2xl shadow-black/60 light:border-zinc-200 light:bg-white light:text-zinc-900 light:shadow-black/20"
+  class="m-auto w-80 rounded-xl border border-(--separator) bg-(--dialog) p-0 text-inherit shadow-2xl"
 >
-  <div class="px-6 pb-2 pt-6">
-    <h2 id="settings-title" class="text-xl font-semibold tracking-tight text-zinc-50 light:text-zinc-900">
-      Settings
-    </h2>
-  </div>
-
-  <div class="flex flex-col gap-3 px-6 py-4">
-    <fieldset class="flex flex-col gap-2">
-      <legend
-        class="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
-      >
-        Appearance
-      </legend>
-      <div
-        class="grid grid-cols-3 gap-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-1 light:border-zinc-200 light:bg-zinc-50"
-      >
-        {#each APPEARANCES as option (option)}
-          <label class="relative cursor-pointer select-none">
-            <input
-              type="radio"
-              name="appearance"
-              value={option}
-              checked={settings.appearance === option}
-              disabled={!settingsLoaded}
-              onchange={() => updateSettings({ appearance: option })}
-              class="peer sr-only"
-            />
-            <span
-              class="flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium text-zinc-400 transition-colors peer-checked:bg-zinc-100 peer-checked:text-zinc-950 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400 light:text-zinc-600 light:peer-checked:bg-zinc-900 light:peer-checked:text-zinc-50 light:peer-focus-visible:ring-zinc-500"
-            >
-              {appearanceNames[option]}
-            </span>
-          </label>
-        {/each}
-      </div>
-      <p class="text-sm text-zinc-400 light:text-zinc-600">
-        System follows your Mac's light or dark appearance.
-      </p>
+  <div class="flex flex-col gap-4 p-5">
+    <h2 id="settings-title" class="font-semibold">Settings</h2>
+    <fieldset disabled={!settingsLoaded} class="flex items-center gap-3">
+      <legend class="sr-only">Appearance</legend>
+      <span aria-hidden="true">Appearance:</span>
+      {#each APPEARANCES as option (option)}
+        <label class="flex items-center gap-1.5">
+          <input
+            type="radio"
+            name="appearance"
+            value={option}
+            checked={settings.appearance === option}
+            onchange={() => updateSettings({ appearance: option })}
+          />
+          {appearanceNames[option]}
+        </label>
+      {/each}
     </fieldset>
-  </div>
-
-  <div class="flex items-center justify-end border-t border-zinc-800 px-6 py-4 light:border-zinc-200">
-    <button
-      type="button"
-      bind:this={settingsCloseEl}
-      onclick={closeSettings}
-      class="rounded-md bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 light:bg-zinc-900 light:text-zinc-50 light:hover:bg-zinc-800 light:focus-visible:ring-zinc-500"
-    >
-      Close
-    </button>
+    <div class="flex justify-end">
+      <button type="button" bind:this={settingsCloseEl} onclick={closeSettings}>Done</button>
+    </div>
   </div>
 </dialog>

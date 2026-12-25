@@ -15,7 +15,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   quote: 'none',
   dedupe: true,
 };
+// Dispatched on `window` by the native menu items in `backend/native/webview_mac.m`.
 export const OPEN_SETTINGS_EVENT = 'open-settings';
+export const COPY_RESULT_EVENT = 'copy-result';
+export const CLEAR_INPUT_EVENT = 'clear-input';
 
 export function isAppearance(value: unknown): value is Appearance {
   return value === 'system' || value === 'light' || value === 'dark';
@@ -72,10 +75,24 @@ export function sendSettingsBeacon(settings: AppSettings): void {
   navigator.sendBeacon('/api/settings', body);
 }
 
-/** Toggle the `.light` class that Tailwind's `light:` variant and color-scheme key off. */
+/** Toggle the `.light` class that the color variables and color-scheme key off. */
 export function applyAppearance(
   resolved: ResolvedAppearance,
   root: Pick<Element, 'classList'> = document.documentElement,
 ): void {
   root.classList.toggle('light', resolved === 'light');
+}
+
+interface NativeHost {
+  webkit?: {
+    messageHandlers?: { appearance?: { postMessage(value: Appearance): void } };
+  };
+}
+
+/** Send the preference to the native window; a no-op in a regular browser. */
+export function syncWindowAppearance(
+  appearance: Appearance,
+  host: NativeHost = window as NativeHost,
+): void {
+  host.webkit?.messageHandlers?.appearance?.postMessage(appearance);
 }
