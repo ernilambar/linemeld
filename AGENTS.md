@@ -23,6 +23,7 @@ pnpm test      # Vitest frontend tests
 pnpm check     # svelte-check typecheck (Svelte + TypeScript)
 pnpm build     # production frontend build to dist/
 pnpm app:build # package release/Linelet.app and release/Linelet-macos-arm64.zip
+pnpm app:dev   # build, install to /Applications/Linelet.app, and open it
 (cd backend && blood check)   # Blood type-check
 (cd backend && blood test)    # Blood transform tests
 ```

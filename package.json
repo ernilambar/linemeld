@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "backend": "pnpm build && cd backend && LINELET_DIST=../dist LINELET_PORT=${LINELET_PORT:-8080} blood run -- --no-window",
     "app:build": "sh scripts/build-app.sh",
+    "app:dev": "sh scripts/dev.sh",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run"
   },

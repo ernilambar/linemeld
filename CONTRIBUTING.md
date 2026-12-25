@@ -39,6 +39,14 @@ open release/Linelet.app
 
 Both outputs live in `release/`, which is gitignored. To regenerate the icon, run `python3 scripts/make-icon.py`.
 
+To install the freshly built app in `/Applications` and relaunch it (replacing any running copy):
+
+```sh
+pnpm app:dev
+```
+
+`scripts/dev.sh` builds the bundle, stops any running `/Applications/Linelet.app`, copies the new bundle with `ditto`, registers it with LaunchServices, and opens it. Set `LINELET_APP_DIR` to install into another writable directory.
+
 ## Scripts
 
 | Command | Purpose |
@@ -49,6 +57,7 @@ Both outputs live in `release/`, which is gitignored. To regenerate the icon, ru
 | `pnpm check` | Type-check Svelte and TypeScript (`svelte-check`) |
 | `pnpm build` | Production frontend build to `dist/` |
 | `pnpm app:build` | Package `release/Linelet.app` and `release/Linelet-macos-arm64.zip` |
+| `pnpm app:dev` | Build, install to `/Applications/Linelet.app`, and open it |
 | `(cd backend && blood check)` | Type-check the Blood backend |
 | `(cd backend && blood test)` | Run the Blood transform tests |
 | `python3 scripts/make-icon.py` | Regenerate `assets/icon.icns` and `assets/icon.png` from `assets/icon.svg` |

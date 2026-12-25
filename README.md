@@ -73,7 +73,7 @@ This builds the frontend, compiles the Blood backend with the WKWebView native s
 - `release/Linelet.app` — ad-hoc signed app bundle (`Contents/MacOS/linelet` + `Contents/Resources/dist`)
 - `release/Linelet-macos-arm64.zip` — distributable archive
 
-For contributor setup, local build details, tests, and the quality gate, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+To install the build into `/Applications` and relaunch it (useful for testing the Dock icon and clipboard from a real bundle), run `pnpm app:dev`. For contributor setup, local build details, tests, and the quality gate, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). `build-app.sh` stamps the `version` from `package.json` into `CFBundleShortVersionString` and bundles `assets/icon.icns`. The icon master is `assets/icon.svg`; regenerate the `.icns` and preview with `python3 scripts/make-icon.py`.
 
