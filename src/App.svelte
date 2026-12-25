@@ -2,33 +2,35 @@
   import { onDestroy, onMount } from 'svelte';
   import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import {
-    APPEARANCES,
     CLEAR_INPUT_EVENT,
     COPY_RESULT_EVENT,
     DEFAULT_SETTINGS,
-    OPEN_SETTINGS_EVENT,
+    SET_APPEARANCE_EVENT,
     applyAppearance,
+    isAppearance,
     loadSettings,
     resolveAppearance,
     saveSettings,
     sendSettingsBeacon,
+    syncMenuState,
     syncWindowAppearance,
-    type Appearance,
     type AppSettings,
   } from './lib/settings';
+  import {
+    DEFAULT_STATE,
+    MAX_SPLIT,
+    MIN_SPLIT,
+    loadState,
+    saveState,
+    sendStateBeacon,
+    type AppState,
+  } from './lib/state';
   import { QUOTES, SEPARATORS, isPresetSeparator, transformInput, type Quote } from './lib/transform';
 
   type CopyFeedback = 'idle' | 'copied' | 'failed';
 
   const PLACEHOLDER = 'Paste or type one item per line';
   const CUSTOM = 'custom';
-  const MIN_SPLIT = 20;
-  const MAX_SPLIT = 80;
-  const appearanceNames: Record<Appearance, string> = {
-    system: 'System',
-    light: 'Light',
-    dark: 'Dark',
-  };
   const darkQuery =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-color-scheme: dark)')
@@ -43,21 +45,20 @@
   let dirty = $state(false);
   let feedback = $state<CopyFeedback>('idle');
   let settings = $state.raw<AppSettings>(DEFAULT_SETTINGS);
+  let appState = $state.raw<AppState>(DEFAULT_STATE);
   // Kept separate from the value so typing a preset (e.g. ",") does not close the custom field.
   let customSeparator = $state(false);
   let settingsLoaded = $state(false);
-  let pendingSettings: AppSettings | undefined;
-  let savingSettings = false;
+  let stateLoaded = $state(false);
+  const queueSettingsSave = createSaveQueue(saveSettings);
+  const queueStateSave = createSaveQueue(saveState);
   let systemPrefersDark = $state(darkQuery?.matches ?? false);
-  let settingsOpen = $state(false);
-  // Share of the text area height given to the input pane, in percent.
-  let split = $state(50);
+  // Live divider position; saved to the app state when a drag or key press ends.
+  let split = $state(DEFAULT_STATE.split);
   let inputEl: HTMLTextAreaElement | undefined;
   let gutterEl: HTMLDivElement | undefined;
   let inputPaneEl: HTMLDivElement | undefined;
   let outputEl: HTMLTextAreaElement | undefined;
-  let settingsDialogEl: HTMLDialogElement | undefined;
-  let settingsCloseEl: HTMLButtonElement | undefined;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingSave: string | undefined;
   let saving = false;
@@ -118,6 +119,17 @@
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     setSplit(split + (event.key === 'ArrowUp' ? -5 : 5));
+    saveSplit();
+  }
+
+  function resetSplit() {
+    setSplit(DEFAULT_STATE.split);
+    saveSplit();
+  }
+
+  function saveSplit() {
+    const value = Math.round(split);
+    if (stateLoaded && value !== appState.split) updateState({ split: value });
   }
 
   function markDirty() {
@@ -130,19 +142,18 @@
       systemPrefersDark = event.matches;
     };
     darkQuery?.addEventListener('change', handleSystemAppearance);
-    const handleOpenSettings = () => openSettings();
-    window.addEventListener(OPEN_SETTINGS_EVENT, handleOpenSettings);
-    const handleCopyResult = () => {
-      if (!settingsOpen) void copyOutput();
+    const handleSetAppearance = (event: Event) => {
+      const appearance: unknown = (event as CustomEvent).detail;
+      if (settingsLoaded && isAppearance(appearance)) updateSettings({ appearance });
     };
+    window.addEventListener(SET_APPEARANCE_EVENT, handleSetAppearance);
+    const handleCopyResult = () => void copyOutput();
     window.addEventListener(COPY_RESULT_EVENT, handleCopyResult);
-    const handleClearInput = () => {
-      if (!settingsOpen) clearAll();
-    };
-    window.addEventListener(CLEAR_INPUT_EVENT, handleClearInput);
+    window.addEventListener(CLEAR_INPUT_EVENT, clearAll);
     const handlePageHide = () => {
       if (restored) sendInputBeacon(input);
       if (settingsLoaded) sendSettingsBeacon(settings);
+      if (stateLoaded) sendStateBeacon(appState);
     };
     window.addEventListener('pagehide', handlePageHide);
     void (async () => {
@@ -158,18 +169,28 @@
     void (async () => {
       try {
         settings = await loadSettings();
-        customSeparator = !isPresetSeparator(settings.separator);
       } catch {
         // Keep the defaults when persisted settings cannot be loaded.
       } finally {
         settingsLoaded = true;
       }
     })();
+    void (async () => {
+      try {
+        appState = await loadState();
+        customSeparator = !isPresetSeparator(appState.separator);
+        split = appState.split;
+      } catch {
+        // Keep the defaults when persisted state cannot be loaded.
+      } finally {
+        stateLoaded = true;
+      }
+    })();
     return () => {
       window.removeEventListener('pagehide', handlePageHide);
-      window.removeEventListener(OPEN_SETTINGS_EVENT, handleOpenSettings);
+      window.removeEventListener(SET_APPEARANCE_EVENT, handleSetAppearance);
       window.removeEventListener(COPY_RESULT_EVENT, handleCopyResult);
-      window.removeEventListener(CLEAR_INPUT_EVENT, handleClearInput);
+      window.removeEventListener(CLEAR_INPUT_EVENT, clearAll);
       darkQuery?.removeEventListener('change', handleSystemAppearance);
     };
   });
@@ -182,27 +203,13 @@
 
   // Match the native window to the saved preference; the first call also reveals the window.
   $effect(() => {
-    if (settingsLoaded) syncWindowAppearance(settings.appearance);
+    if (settingsLoaded && stateLoaded) syncWindowAppearance(settings.appearance);
   });
 
-  // Keep the native modal dialog in sync with its button and Escape/close events.
+  // Enable or gray out the native Copy Result and Clear Lines menu items.
   $effect(() => {
-    syncDialog(settingsDialogEl, settingsOpen, settingsCloseEl);
+    syncMenuState({ canCopy: output !== '', canClear: input !== '' });
   });
-
-  function syncDialog(
-    dialog: HTMLDialogElement | undefined,
-    open: boolean,
-    initialFocus: HTMLElement | undefined,
-  ) {
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      initialFocus?.focus();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }
 
   // Persist edits through the backend, serialized so the latest value wins.
   $effect(() => {
@@ -215,7 +222,7 @@
   // Cleanup aborts the in-flight request so stale responses never overwrite newer state.
   $effect(() => {
     const currentInput = input;
-    const { separator, quote, dedupe } = settings;
+    const { separator, quote, dedupe } = appState;
     const controller = new AbortController();
     let active = true;
 
@@ -267,62 +274,53 @@
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if ((event.metaKey || event.ctrlKey) && event.key === ',' && !event.isComposing) {
-      event.preventDefault();
-      openSettings();
-      return;
-    }
-    if (settingsOpen) return;
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
     event.preventDefault();
     void copyOutput();
   }
 
-  function openSettings() {
-    settingsOpen = true;
-  }
-
-  function closeSettings() {
-    settingsOpen = false;
-  }
-
-  async function drainSettingsSaves() {
-    if (savingSettings) return;
-    savingSettings = true;
-    while (pendingSettings !== undefined) {
-      const value = pendingSettings;
-      pendingSettings = undefined;
-      try {
-        await saveSettings(value);
-      } catch {
-        // Keep UI responsive; the next change or pagehide beacon retries the latest value.
+  /** Serialize saves so the latest value wins. */
+  function createSaveQueue<T>(save: (value: T) => Promise<void>): (value: T) => void {
+    let pending: T | undefined;
+    let running = false;
+    return async (value) => {
+      pending = value;
+      if (running) return;
+      running = true;
+      while (pending !== undefined) {
+        const next = pending;
+        pending = undefined;
+        try {
+          await save(next);
+        } catch {
+          // Keep UI responsive; the next change or pagehide beacon retries the latest value.
+        }
       }
-    }
-    savingSettings = false;
+      running = false;
+    };
   }
 
   function updateSettings(changes: Partial<AppSettings>) {
     settings = { ...settings, ...changes };
-    pendingSettings = settings;
-    void drainSettingsSaves();
+    queueSettingsSave(settings);
+  }
+
+  function updateState(changes: Partial<AppState>) {
+    appState = { ...appState, ...changes };
+    queueStateSave(appState);
   }
 
   function selectSeparator(value: string) {
     customSeparator = value === CUSTOM;
-    if (!customSeparator) updateSettings({ separator: value });
-  }
-
-  function handleDialogClick(event: MouseEvent) {
-    if (event.target !== event.currentTarget) return;
-    if (event.currentTarget === settingsDialogEl) settingsOpen = false;
+    if (!customSeparator) updateState({ separator: value });
   }
 
   function clearAll() {
-    input = '';
-    dirty = true;
-    clearTimeout(feedbackTimer);
-    feedback = 'idle';
-    inputEl?.focus();
+    if (!inputEl) return;
+    inputEl.focus();
+    inputEl.select();
+    // Deprecated, but the only way to edit a textarea that Cmd+Z can undo.
+    document.execCommand('delete');
   }
 </script>
 
@@ -371,7 +369,8 @@
     aria-valuemax={MAX_SPLIT}
     onpointerdown={startSplitDrag}
     onpointermove={dragSplit}
-    ondblclick={() => setSplit(50)}
+    onlostpointercapture={saveSplit}
+    ondblclick={resetSplit}
     onkeydown={handleSplitKeydown}
     class="relative z-10 h-px shrink-0 cursor-row-resize touch-none bg-(--separator) outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:bg-[AccentColor]"
   ></div>
@@ -379,12 +378,12 @@
   <div
     class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-(--separator) px-3 py-2"
   >
-    <fieldset disabled={!settingsLoaded} class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+    <fieldset disabled={!stateLoaded} class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <legend class="sr-only">Join options</legend>
       <label class="flex items-center gap-1.5">
         Join with
         <select
-          value={customSeparator ? CUSTOM : settings.separator}
+          value={customSeparator ? CUSTOM : appState.separator}
           onchange={(event) => selectSeparator(event.currentTarget.value)}
         >
           {#each SEPARATORS as { value, label } (value)}
@@ -396,8 +395,8 @@
       {#if customSeparator}
         <input
           type="text"
-          value={settings.separator}
-          oninput={(event) => updateSettings({ separator: event.currentTarget.value })}
+          value={appState.separator}
+          oninput={(event) => updateState({ separator: event.currentTarget.value })}
           aria-label="Custom separator"
           autocomplete="off"
           spellcheck="false"
@@ -407,8 +406,8 @@
       <label class="flex items-center gap-1.5">
         Quotes
         <select
-          value={settings.quote}
-          onchange={(event) => updateSettings({ quote: event.currentTarget.value as Quote })}
+          value={appState.quote}
+          onchange={(event) => updateState({ quote: event.currentTarget.value as Quote })}
         >
           {#each QUOTES as { value, label } (value)}
             <option {value}>{label}</option>
@@ -418,8 +417,8 @@
       <label class="flex items-center gap-1.5">
         <input
           type="checkbox"
-          checked={settings.dedupe}
-          onchange={(event) => updateSettings({ dedupe: event.currentTarget.checked })}
+          checked={appState.dedupe}
+          onchange={(event) => updateState({ dedupe: event.currentTarget.checked })}
         />
         Remove duplicates
       </label>
@@ -458,34 +457,3 @@
         : ''}
   </span>
 </main>
-
-<dialog
-  bind:this={settingsDialogEl}
-  onclose={() => (settingsOpen = false)}
-  onclick={handleDialogClick}
-  aria-labelledby="settings-title"
-  class="m-auto w-80 rounded-xl border border-(--separator) bg-(--dialog) p-0 text-inherit shadow-2xl"
->
-  <div class="flex flex-col gap-4 p-5">
-    <h2 id="settings-title" class="font-semibold">Settings</h2>
-    <fieldset disabled={!settingsLoaded} class="flex items-center gap-3">
-      <legend class="sr-only">Appearance</legend>
-      <span aria-hidden="true">Appearance:</span>
-      {#each APPEARANCES as option (option)}
-        <label class="flex items-center gap-1.5">
-          <input
-            type="radio"
-            name="appearance"
-            value={option}
-            checked={settings.appearance === option}
-            onchange={() => updateSettings({ appearance: option })}
-          />
-          {appearanceNames[option]}
-        </label>
-      {/each}
-    </fieldset>
-    <div class="flex justify-end">
-      <button type="button" bind:this={settingsCloseEl} onclick={closeSettings}>Done</button>
-    </div>
-  </div>
-</dialog>

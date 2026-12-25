@@ -4,9 +4,6 @@ namespace app
 @derive(std.Json, std.Eq)
 pub struct Settings {
     pub appearance: str = "system"
-    pub separator: str = "|"
-    pub quote: str = "none"
-    pub dedupe: bool = true
 }
 
 const SETTINGS_FILE: str = "settings.json"
@@ -57,9 +54,6 @@ priv fn decode_settings(raw: str) -> Settings {
     match decoded {
         .Some(settings) => Settings {
             appearance: if is_valid_appearance(settings.appearance) { settings.appearance } else { DEFAULT_APPEARANCE },
-            separator: settings.separator,
-            quote: if is_valid_quote(settings.quote) { settings.quote } else { "none" },
-            dedupe: settings.dedupe,
         },
         .None => Settings { appearance: DEFAULT_APPEARANCE },
     }

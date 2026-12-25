@@ -3,7 +3,6 @@
 :root {
   color-scheme: dark;
   --pane: #1e1e1e;
-  --dialog: #2b2b2b;
   --separator: rgb(255 255 255 / 0.12);
   --label: rgb(255 255 255 / 0.85);
   --secondary-label: rgb(255 255 255 / 0.55);
@@ -13,7 +12,6 @@
 :root.light {
   color-scheme: light;
   --pane: #fff;
-  --dialog: #f2f2f2;
   --separator: rgb(0 0 0 / 0.12);
   --label: rgb(0 0 0 / 0.85);
   --secondary-label: rgb(0 0 0 / 0.55);
@@ -44,8 +42,4 @@
     margin: 0;
     font: 13px -apple-system, system-ui, sans-serif;
   }
-}
-
-dialog::backdrop {
-  background-color: rgb(0 0 0 / 0.2);
 }

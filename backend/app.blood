@@ -12,7 +12,7 @@ priv struct Health {
     ok: bool
 }
 
-/// Loopback HTTP app: transform API, persisted input and settings, and static hosting.
+/// Loopback HTTP app: transform API, persisted input, settings, and state, and static hosting.
 layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.Fs } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/api/health", 2u32)?
@@ -23,6 +23,9 @@ layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.
         b.add(.Get, "/api/settings", 6u32)?
         b.add(.Put, "/api/settings", 7u32)?
         b.add(.Post, "/api/settings", 8u32)?
+        b.add(.Get, "/api/state", 9u32)?
+        b.add(.Put, "/api/state", 10u32)?
+        b.add(.Post, "/api/state", 11u32)?
         b.add(.Get, "/*path", 0u32)?
     }
 
@@ -39,6 +42,9 @@ layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.
             6u32 => http.Response.json(200u16, load_settings(data_dir)),
             7u32 => api_save_settings(data_dir, req),
             8u32 => api_save_settings(data_dir, req),
+            9u32 => http.Response.json(200u16, load_state(data_dir)),
+            10u32 => api_save_state(data_dir, req),
+            11u32 => api_save_state(data_dir, req),
             _ => serve_static(dist_root, req),
         }
     }
@@ -101,9 +107,6 @@ priv fn api_save_settings(data_dir: str, req: http.Request) -> http.Response nee
     if !is_valid_appearance(appearance) {
         return http.Response.json(400u16, ApiError { error: "appearance must be \"system\", \"light\", or \"dark\"" })
     }
-    if !is_valid_quote(payload.quote) {
-        return http.Response.json(400u16, ApiError { error: QUOTE_ERROR })
-    }
     let outcome: Result<(), std.sys.IoError> = try {
         save_settings(data_dir, payload)?
         Result.Ok(())
@@ -113,6 +116,34 @@ priv fn api_save_settings(data_dir: str, req: http.Request) -> http.Response nee
     match move outcome {
         .Ok(()) => http.Response.no_content(),
         .Err(_) => http.Response.json(500u16, ApiError { error: "failed to save settings" }),
+    }
+}
+
+priv fn api_save_state(data_dir: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
+    let decoded: Result<AppState, http.Answered> = try {
+        Result.Ok(req.json<AppState>()?)
+    } catch {
+        err => Result.Err(err),
+    }
+    let payload: AppState = match move decoded {
+        .Ok(value) => value,
+        .Err(err) => return err.answer,
+    }
+    if !is_valid_quote(payload.quote) {
+        return http.Response.json(400u16, ApiError { error: QUOTE_ERROR })
+    }
+    if !is_valid_split(payload.split) {
+        return http.Response.json(400u16, ApiError { error: "split must be between 20 and 80" })
+    }
+    let outcome: Result<(), std.sys.IoError> = try {
+        save_state(data_dir, payload)?
+        Result.Ok(())
+    } catch {
+        err => Result.Err(err),
+    }
+    match move outcome {
+        .Ok(()) => http.Response.no_content(),
+        .Err(_) => http.Response.json(500u16, ApiError { error: "failed to save state" }),
     }
 }
 

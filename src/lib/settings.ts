@@ -1,22 +1,16 @@
-import { isQuote, type TransformOptions } from './transform';
-
 export type Appearance = 'system' | 'light' | 'dark';
 export type ResolvedAppearance = 'light' | 'dark';
 
-export interface AppSettings extends TransformOptions {
+export interface AppSettings {
   appearance: Appearance;
 }
 
-export const APPEARANCES: readonly Appearance[] = ['system', 'light', 'dark'];
 export const DEFAULT_APPEARANCE: Appearance = 'system';
 export const DEFAULT_SETTINGS: AppSettings = {
   appearance: DEFAULT_APPEARANCE,
-  separator: '|',
-  quote: 'none',
-  dedupe: true,
 };
-// Dispatched on `window` by the native menu items in `backend/native/webview_mac.m`.
-export const OPEN_SETTINGS_EVENT = 'open-settings';
+// Dispatched on `window` by the native menus and Settings window in `backend/native/webview_mac.m`.
+export const SET_APPEARANCE_EVENT = 'set-appearance';
 export const COPY_RESULT_EVENT = 'copy-result';
 export const CLEAR_INPUT_EVENT = 'clear-input';
 
@@ -32,13 +26,7 @@ export function resolveAppearance(appearance: Appearance, prefersDark: boolean):
 
 function isSettingsPayload(value: unknown): value is AppSettings {
   if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    isAppearance(record.appearance) &&
-    typeof record.separator === 'string' &&
-    isQuote(record.quote) &&
-    typeof record.dedupe === 'boolean'
-  );
+  return isAppearance((value as Record<string, unknown>).appearance);
 }
 
 /** Load the persisted settings JSON from the Blood backend at `GET /api/settings`. */
@@ -83,9 +71,21 @@ export function applyAppearance(
   root.classList.toggle('light', resolved === 'light');
 }
 
+export interface MenuState {
+  canCopy: boolean;
+  canClear: boolean;
+}
+
+interface MessageHandler<T> {
+  postMessage(value: T): void;
+}
+
 interface NativeHost {
   webkit?: {
-    messageHandlers?: { appearance?: { postMessage(value: Appearance): void } };
+    messageHandlers?: {
+      appearance?: MessageHandler<Appearance>;
+      menuState?: MessageHandler<MenuState>;
+    };
   };
 }
 
@@ -95,4 +95,9 @@ export function syncWindowAppearance(
   host: NativeHost = window as NativeHost,
 ): void {
   host.webkit?.messageHandlers?.appearance?.postMessage(appearance);
+}
+
+/** Tell the native menus which commands apply; a no-op in a regular browser. */
+export function syncMenuState(state: MenuState, host: NativeHost = window as NativeHost): void {
+  host.webkit?.messageHandlers?.menuState?.postMessage(state);
 }

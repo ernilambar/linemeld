@@ -7,7 +7,7 @@ All processing stays local to the machine: the backend listens on the loopback i
 ## Architecture
 
 - **Frontend** (`src/`): Svelte 5 SPA. Sends input and join options to the backend and handles UI state and clipboard copy.
-- **Backend** (`backend/`): Blood package. Serves the built frontend from `dist/`, exposes `/api/transform`, `/api/input`, `/api/settings`, and `/api/health` on `127.0.0.1`, and opens a native window through WKWebView.
+- **Backend** (`backend/`): Blood package. Serves the built frontend from `dist/`, exposes `/api/transform`, `/api/input`, `/api/settings`, `/api/state`, and `/api/health` on `127.0.0.1`, and opens a native window through WKWebView.
 
 Stack: Svelte 5 (runes) · Vite · TypeScript · Tailwind CSS v4 · Vitest · Blood (HTTP server, JSON, WKWebView FFI)
 
@@ -94,7 +94,8 @@ No linter or formatter is configured. Match the existing style: 2-space indentat
 - Persisted window frames and maximized state are stored as JSON in `~/Library/Application Support/Linemeld/window.json` by `backend/window_state.blood`; update `backend/window_state_tests.blood` when that behavior changes.
 - HTTP routes and static serving live in `backend/app.blood`; startup and window wiring live in `backend/main.blood`.
 - `src/lib/about.ts` holds the app name and tagline shown in the UI header.
-- `src/lib/settings.ts` resolves the appearance preference, talks to `GET/PUT /api/settings`, and toggles the `.light` class defined by the Tailwind `light:` variant in `src/app.css`; update `src/lib/settings.test.ts` when that behavior changes.
+- `src/lib/settings.ts` resolves the appearance preference, talks to `GET/PUT /api/settings`, and toggles the `.light` class that switches the color variables in `src/app.css`; update `src/lib/settings.test.ts` when that behavior changes.
+- `src/lib/state.ts` loads and saves the join options and divider position through `GET/PUT /api/state`; update `src/lib/state.test.ts` when that behavior changes.
 - Native window code lives in `backend/native/webview_mac.m` (Objective-C) against `backend/native/shell_native.h`. It restores and captures the window frame and maximized state, hands external links to the default browser through the WKWebView navigation delegate, and adds About and Settings items to the native app menu.
 - UI, state, and interactions live in `src/App.svelte` and use Svelte 5 runes (`$state`, `$derived`, `$effect`).
 - If you change user-visible behavior, update `README.md` to match.
@@ -110,8 +111,10 @@ No linter or formatter is configured. Match the existing style: 2-space indentat
 - `GET /api/health` returns `{ "ok": true }`.
 - `GET /api/input` returns `{ "input": string }` from the local store.
 - `PUT /api/input` (or `POST /api/input` for `sendBeacon`) with `{ "input": string }` atomically saves the text and returns `204`; invalid bodies return `422`, write failures return `500`.
-- `GET /api/settings` returns `{ "appearance": "system" | "light" | "dark", "separator": string, "quote": "none" | "single" | "double", "dedupe": boolean }` from `settings.json` (missing, malformed, or unsupported values fall back to defaults).
-- `PUT /api/settings` (or `POST /api/settings` for `sendBeacon`) with the same shape atomically saves the settings JSON and returns `204`; omitted fields are saved as defaults, unsupported appearance or quote values return `400`, invalid bodies return `422`, write failures return `500`.
+- `GET /api/settings` returns `{ "appearance": "system" | "light" | "dark" }` from `settings.json` (missing, malformed, or unsupported values fall back to defaults).
+- `PUT /api/settings` (or `POST /api/settings` for `sendBeacon`) with the same shape atomically saves the settings JSON and returns `204`; omitted fields are saved as defaults, unsupported appearance values return `400`, invalid bodies return `422`, write failures return `500`.
+- `GET /api/state` returns `{ "separator": string, "quote": "none" | "single" | "double", "dedupe": boolean, "split": number }` from `state.json` (missing, malformed, or unsupported values fall back to defaults).
+- `PUT /api/state` (or `POST /api/state` for `sendBeacon`) works like `/api/settings`; unsupported quote values or a `split` outside 20–80 return `400`.
 
 ## CI and release
 

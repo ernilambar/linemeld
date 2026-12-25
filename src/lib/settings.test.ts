@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  APPEARANCES,
   DEFAULT_APPEARANCE,
   DEFAULT_SETTINGS,
   applyAppearance,
@@ -9,11 +8,12 @@ import {
   resolveAppearance,
   saveSettings,
   sendSettingsBeacon,
+  syncMenuState,
   syncWindowAppearance,
   type AppSettings,
 } from './settings';
 
-const SAVED: AppSettings = { appearance: 'dark', separator: ', ', quote: 'single', dedupe: true };
+const SAVED: AppSettings = { appearance: 'dark' };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -27,15 +27,9 @@ afterEach(() => {
 });
 
 describe('appearance options', () => {
-  it('offers system, light, and dark', () => {
-    expect(APPEARANCES).toEqual(['system', 'light', 'dark']);
+  it('defaults to the system appearance', () => {
     expect(DEFAULT_APPEARANCE).toBe('system');
-    expect(DEFAULT_SETTINGS).toEqual({
-      appearance: 'system',
-      separator: '|',
-      quote: 'none',
-      dedupe: true,
-    });
+    expect(DEFAULT_SETTINGS).toEqual({ appearance: 'system' });
   });
 
   it('validates appearance values', () => {
@@ -78,9 +72,6 @@ describe('loadSettings', () => {
     ['missing appearance', { ...SAVED, appearance: undefined }],
     ['invalid appearance', { ...SAVED, appearance: 'sepia' }],
     ['non-string appearance', { ...SAVED, appearance: 1 }],
-    ['non-string separator', { ...SAVED, separator: 1 }],
-    ['invalid quote', { ...SAVED, quote: 'backtick' }],
-    ['non-boolean dedupe', { ...SAVED, dedupe: 'yes' }],
     ['non-object', 'dark'],
     ['null', null],
   ])('throws on malformed response (%s)', async (_label, body) => {
@@ -147,5 +138,18 @@ describe('syncWindowAppearance', () => {
 
   it('does nothing outside the native window', () => {
     expect(() => syncWindowAppearance('dark', {})).not.toThrow();
+  });
+});
+
+describe('syncMenuState', () => {
+  it('posts the menu state to the native window', () => {
+    const postMessage = vi.fn();
+    const state = { canCopy: true, canClear: false };
+    syncMenuState(state, { webkit: { messageHandlers: { menuState: { postMessage } } } });
+    expect(postMessage).toHaveBeenCalledWith(state);
+  });
+
+  it('does nothing outside the native window', () => {
+    expect(() => syncMenuState({ canCopy: false, canClear: false }, {})).not.toThrow();
   });
 });

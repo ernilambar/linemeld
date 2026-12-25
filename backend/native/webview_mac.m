@@ -11,9 +11,15 @@ static const CGFloat kMinWindowWidth = 640.0;
 static const CGFloat kMinWindowHeight = 480.0;
 static const NSTimeInterval kShowWindowTimeout = 2.0;
 static NSString *const kAppearanceMessage = @"appearance";
+static NSString *const kMenuStateMessage = @"menuState";
 
 static NSWindow *g_window = nil;
 static WKWebView *g_webview = nil;
+static NSWindow *g_settings_window = nil;
+static NSPopUpButton *g_appearance_popup = nil;
+static NSString *g_appearance = @"system";
+static BOOL g_can_copy = NO;
+static BOOL g_can_clear = NO;
 static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler> g_delegate = nil;
 static shell_window_state *g_state = NULL;
 static NSRect g_normal_frame;
@@ -117,6 +123,23 @@ static BOOL shell_state_has_frame(const shell_window_state *state) {
     return state->width >= kMinWindowWidth && state->height >= kMinWindowHeight;
 }
 
+// Appearance values in the order of the Settings pop-up button's items.
+static NSArray<NSString *> *shell_appearances(void) {
+    return @[ @"system", @"light", @"dark" ];
+}
+
+static void shell_apply_appearance(NSString *appearance) {
+    g_appearance = appearance;
+    if ([appearance isEqualToString:@"light"]) {
+        NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    } else if ([appearance isEqualToString:@"dark"]) {
+        NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    } else {
+        NSApp.appearance = nil;
+    }
+    [g_appearance_popup selectItemAtIndex:(NSInteger)[shell_appearances() indexOfObject:appearance]];
+}
+
 static void shell_stop_event_loop(void) {
     // Break out of `[NSApp run]` instead of letting AppKit terminate the process,
     // so the Blood caller gets the final frame and can persist it before exiting.
@@ -212,7 +235,56 @@ static void shell_stop_event_loop(void) {
 
 - (void)showSettings:(id)sender {
     (void)sender;
-    [self dispatchWebEvent:@"open-settings"];
+    if (g_settings_window == nil) {
+        NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+        [popup addItemsWithTitles:@[ @"System", @"Light", @"Dark" ]];
+        popup.target = self;
+        popup.action = @selector(appearanceChanged:);
+        popup.accessibilityLabel = @"Appearance";
+        g_appearance_popup = popup;
+        [popup selectItemAtIndex:(NSInteger)[shell_appearances() indexOfObject:g_appearance]];
+
+        NSStackView *row = [NSStackView
+            stackViewWithViews:@[ [NSTextField labelWithString:@"Appearance:"], popup ]];
+        row.alignment = NSLayoutAttributeFirstBaseline;
+        row.translatesAutoresizingMaskIntoConstraints = NO;
+
+        NSWindow *window =
+            [[NSWindow alloc] initWithContentRect:NSMakeRect(0.0, 0.0, 360.0, 80.0)
+                                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+                                          backing:NSBackingStoreBuffered
+                                            defer:NO];
+        window.title = @"Settings";
+        window.releasedWhenClosed = NO;
+        NSView *content = window.contentView;
+        [content addSubview:row];
+        [NSLayoutConstraint activateConstraints:@[
+            [row.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+            [row.centerYAnchor constraintEqualToAnchor:content.centerYAnchor],
+        ]];
+        [window center];
+        g_settings_window = window;
+    }
+    [g_settings_window makeKeyAndOrderFront:nil];
+}
+
+// The page owns and saves settings; it posts the new value back to apply it.
+- (void)appearanceChanged:(NSPopUpButton *)sender {
+    NSString *appearance = shell_appearances()[(NSUInteger)sender.indexOfSelectedItem];
+    NSString *script = [NSString
+        stringWithFormat:@"window.dispatchEvent(new CustomEvent('set-appearance', { detail: '%@' }))",
+                         appearance];
+    [g_webview evaluateJavaScript:script completionHandler:nil];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+    if (menuItem.action == @selector(copyResult:)) {
+        return g_can_copy;
+    }
+    if (menuItem.action == @selector(clearInput:)) {
+        return g_can_clear;
+    }
+    return YES;
 }
 
 - (void)copyResult:(id)sender {
@@ -238,12 +310,15 @@ static void shell_stop_event_loop(void) {
 - (void)userContentController:(WKUserContentController *)userContentController
       didReceiveScriptMessage:(WKScriptMessage *)message {
     (void)userContentController;
-    if ([message.body isEqual:@"light"]) {
-        NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-    } else if ([message.body isEqual:@"dark"]) {
-        NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-    } else {
-        NSApp.appearance = nil;
+    if ([message.name isEqualToString:kMenuStateMessage]) {
+        if ([message.body isKindOfClass:[NSDictionary class]]) {
+            g_can_copy = [message.body[@"canCopy"] boolValue];
+            g_can_clear = [message.body[@"canClear"] boolValue];
+        }
+        return;
+    }
+    if ([shell_appearances() containsObject:message.body]) {
+        shell_apply_appearance(message.body);
     }
     [self showWindow];
 }
@@ -432,6 +507,7 @@ int32_t shell_webview_open(
         WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
         config.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
         [config.userContentController addScriptMessageHandler:delegate name:kAppearanceMessage];
+        [config.userContentController addScriptMessageHandler:delegate name:kMenuStateMessage];
         ShellWebView *web = [[ShellWebView alloc] initWithFrame:window.contentView.bounds
                                                   configuration:config];
         // Let the window background show through; WKWebView has no public property for this.
@@ -458,6 +534,9 @@ int32_t shell_webview_open(
         shell_capture_window_state(g_window);
         g_webview = nil;
         g_window = nil;
+        [g_settings_window close];
+        g_settings_window = nil;
+        g_appearance_popup = nil;
         g_delegate = nil;
         g_state = NULL;
         g_has_normal_frame = NO;

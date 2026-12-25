@@ -1,0 +1,30 @@
+namespace app
+
+test "load_state is default when persistence is unavailable, missing, or malformed" {
+    provide { std.sys.MemFs } {
+        assert load_state("") == AppState {}
+        assert load_state("/missing-state") == AppState {}
+
+        std.sys.Fs.make_dir_all("/bad")?
+        std.sys.Fs.write(std.path.join("/bad", "state.json"), std.bytes.of_str("{not json"))?
+        assert load_state("/bad") == AppState {}
+    }
+}
+
+test "save_state writes JSON and load_state round-trips" {
+    provide { std.sys.MemFs } {
+        save_state("/state/nested", AppState { separator: ", ", quote: "single", dedupe: false, split: 35 })?
+        let path: str = std.path.join("/state/nested", "state.json")
+        assert std.sys.Fs.read_text(path)? == r#"{"separator":", ","quote":"single","dedupe":false,"split":35}"#
+        assert load_state("/state/nested") == AppState { separator: ", ", quote: "single", dedupe: false, split: 35 }
+    }
+}
+
+test "load_state replaces missing or unsupported values with defaults" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/state")?
+        let path: str = std.path.join("/state", "state.json")
+        std.sys.Fs.write(path, std.bytes.of_str(r#"{"separator":";","quote":"backtick","split":95}"#))?
+        assert load_state("/state") == AppState { separator: ";", quote: "none", dedupe: true, split: 50 }
+    }
+}

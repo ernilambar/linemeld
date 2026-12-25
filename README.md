@@ -14,7 +14,7 @@ Convert newline lists to a single delimited line.
 - Handles Unix and Windows line endings; trims lines and ignores empty ones while preserving order
 - Join with pipe, comma, semicolon, space, tab, or any custom separator
 - Removes duplicates by default; optionally quotes each item
-- Remembers input, join options, appearance, and window state between launches
+- Remembers input, join options, appearance, divider position, and window state between launches
 - Light, dark, and system appearance modes
 - Runs entirely locally with no network requests, using a free loopback port per launch so instances do not conflict
 
@@ -25,10 +25,10 @@ Convert newline lists to a single delimited line.
 3. Optionally pick a **Quotes** style or turn off **Remove duplicates** (on by default).
 4. Check the live output preview and valid line count.
 5. Click **Copy** or press `Cmd + Enter` to copy the output.
-6. Click **Clear** to reset the input and output.
+6. Click **Clear** to reset the input and output; `Cmd + Z` brings the lines back.
 7. Open **Settings** with `Cmd + ,` to choose **System**, **Light**, or **Dark** appearance.
 
-Separator characters inside a line are never escaped. With single quotes, embedded `'` is doubled (SQL style); with double quotes, embedded `"` and `\` are backslash-escaped (JSON style). Duplicates are matched exactly, including case, after trimming. Your input, join options, appearance choice, and window state are restored the next time the app opens.
+Separator characters inside a line are never escaped. With single quotes, embedded `'` is doubled (SQL style); with double quotes, embedded `"` and `\` are backslash-escaped (JSON style). Duplicates are matched exactly, including case, after trimming. Your input, join options, appearance choice, divider position, and window state are restored the next time the app opens.
 
 ## License
 
