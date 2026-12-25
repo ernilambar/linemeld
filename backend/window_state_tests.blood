@@ -1,100 +1,100 @@
-	namespace app
-	
-	test "load_window_state is none when persistence is unavailable or missing" {
-	    provide { std.sys.MemFs } {
-	        assert !persistence_enabled("")
-	        assert load_window_state("").is_none()
-	        assert load_window_state("/missing-state").is_none()
-	    }
-	}
-	
-	test "save_window_state writes JSON and load_window_state round-trips" {
-	    provide { std.sys.MemFs } {
-	        let saved: WindowState = WindowState {
-	            x: 120.5,
-	            y: 80.25,
-	            width: 900.0,
-	            height: 640.0,
-	            maximized: true,
-	        }
-	        save_window_state("/state/nested", saved)?
-	        let path: str = std.path.join("/state/nested", "window.json")
-	        assert std.sys.Fs.read_text(path)? == r#"{"x":120.5,"y":80.25,"width":900.0,"height":640.0,"maximized":true}"#
-	        let loaded: Option<WindowState> = load_window_state("/state/nested")
-	        assert loaded.is_some()
-	        match loaded {
-	            .Some(state) => {
-	                assert state.x == 120.5
-	                assert state.y == 80.25
-	                assert state.width == 900.0
-	                assert state.height == 640.0
-	                assert state.maximized
-	            },
-	            .None => assert false,
-	        }
-	
-	        save_window_state("", saved)?
-	        assert load_window_state("").is_none()
-	    }
-	}
-	
-	test "load_window_state ignores malformed, incomplete, or undersized frames" {
-	    provide { std.sys.MemFs } {
-	        std.sys.Fs.make_dir_all("/bad")?
-	        let path: str = std.path.join("/bad", "window.json")
-	        std.sys.Fs.write(path, std.bytes.of_str("{not json"))?
-	        assert load_window_state("/bad").is_none()
-	
-	        std.sys.Fs.write(path, std.bytes.of_str("{}"))?
-	        assert load_window_state("/bad").is_none()
-	
-	        std.sys.Fs.write(
-	            path,
-	            std.bytes.of_str(r#"{"x":10.0,"y":20.0,"width":639.0,"height":600.0,"maximized":false}"#),
-	        )?
-	        assert load_window_state("/bad").is_none()
-	
-	        std.sys.Fs.write(
-	            path,
-	            std.bytes.of_str(r#"{"x":10.0,"y":20.0,"width":800.0,"height":479.0,"maximized":false}"#),
-	        )?
-	        assert load_window_state("/bad").is_none()
-	
-	        std.sys.Fs.write(
-	            path,
-	            std.bytes.of_str(r#"{"x":10.0,"y":20.0,"width":800.0,"height":600.0}"#),
-	        )?
-	        assert load_window_state("/bad").is_some()
-	    }
-	}
-	
-	test "window state validation requires finite frames at least the minimum size" {
-	    assert is_valid_window_state(WindowState {
-	        x: 0.0,
-	        y: 0.0,
-	        width: MIN_WINDOW_WIDTH,
-	        height: MIN_WINDOW_HEIGHT,
-	        maximized: false,
-	    })
-	    assert !is_valid_window_state(WindowState {
-	        x: 0.0,
-	        y: 0.0,
-	        width: MIN_WINDOW_WIDTH - 1.0,
-	        height: MIN_WINDOW_HEIGHT,
-	        maximized: true,
-	    })
-	    assert !is_valid_window_state(WindowState {
-	        x: std.f64.NAN,
-	        y: 0.0,
-	        width: 800.0,
-	        height: 600.0,
-	        maximized: false,
-	    })
-	    assert !is_valid_window_state(WindowState {
-	        x: 0.0,
-	        y: std.f64.INFINITY,
-	        width: 800.0,
-	        height: 600.0,
-	        maximized: false,
-	    })
-	}
+namespace app
+
+test "load_window_state is none when persistence is unavailable or missing" {
+    provide { std.sys.MemFs } {
+        assert !persistence_enabled("")
+        assert load_window_state("").is_none()
+        assert load_window_state("/missing-state").is_none()
+    }
+}
+
+test "save_window_state writes JSON and load_window_state round-trips" {
+    provide { std.sys.MemFs } {
+        let saved: WindowState = WindowState {
+            x: 120.5,
+            y: 80.25,
+            width: 900.0,
+            height: 640.0,
+            maximized: true,
+        }
+        save_window_state("/state/nested", saved)?
+        let path: str = std.path.join("/state/nested", "window.json")
+        assert std.sys.Fs.read_text(path)? == r#"{"x":120.5,"y":80.25,"width":900.0,"height":640.0,"maximized":true}"#
+        let loaded: Option<WindowState> = load_window_state("/state/nested")
+        assert loaded.is_some()
+        match loaded {
+            .Some(state) => {
+                assert state.x == 120.5
+                assert state.y == 80.25
+                assert state.width == 900.0
+                assert state.height == 640.0
+                assert state.maximized
+            },
+            .None => assert false,
+        }
+
+        save_window_state("", saved)?
+        assert load_window_state("").is_none()
+    }
+}
+
+test "load_window_state ignores malformed, incomplete, or undersized frames" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/bad")?
+        let path: str = std.path.join("/bad", "window.json")
+        std.sys.Fs.write(path, std.bytes.of_str("{not json"))?
+        assert load_window_state("/bad").is_none()
+
+        std.sys.Fs.write(path, std.bytes.of_str("{}"))?
+        assert load_window_state("/bad").is_none()
+
+        std.sys.Fs.write(
+            path,
+            std.bytes.of_str(r#"{"x":10.0,"y":20.0,"width":639.0,"height":600.0,"maximized":false}"#),
+        )?
+        assert load_window_state("/bad").is_none()
+
+        std.sys.Fs.write(
+            path,
+            std.bytes.of_str(r#"{"x":10.0,"y":20.0,"width":800.0,"height":479.0,"maximized":false}"#),
+        )?
+        assert load_window_state("/bad").is_none()
+
+        std.sys.Fs.write(
+            path,
+            std.bytes.of_str(r#"{"x":10.0,"y":20.0,"width":800.0,"height":600.0}"#),
+        )?
+        assert load_window_state("/bad").is_some()
+    }
+}
+
+test "window state validation requires finite frames at least the minimum size" {
+    assert is_valid_window_state(WindowState {
+        x: 0.0,
+        y: 0.0,
+        width: MIN_WINDOW_WIDTH,
+        height: MIN_WINDOW_HEIGHT,
+        maximized: false,
+    })
+    assert !is_valid_window_state(WindowState {
+        x: 0.0,
+        y: 0.0,
+        width: MIN_WINDOW_WIDTH - 1.0,
+        height: MIN_WINDOW_HEIGHT,
+        maximized: true,
+    })
+    assert !is_valid_window_state(WindowState {
+        x: std.f64.NAN,
+        y: 0.0,
+        width: 800.0,
+        height: 600.0,
+        maximized: false,
+    })
+    assert !is_valid_window_state(WindowState {
+        x: 0.0,
+        y: std.f64.INFINITY,
+        width: 800.0,
+        height: 600.0,
+        maximized: false,
+    })
+}

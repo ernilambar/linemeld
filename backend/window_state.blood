@@ -1,16 +1,16 @@
-	namespace app
-	
-	/// Persisted native window frame and maximized state, restored on the next launch.
-	@derive(std.Json, std.Eq)
-	pub struct WindowState {
-	    pub x: f64 = 0.0
-	    pub y: f64 = 0.0
-	    pub width: f64 = 0.0
-	    pub height: f64 = 0.0
-	    pub maximized: bool = false
-	}
-	
-	const WINDOW_STATE_FILE: str = "window.json"
+namespace app
+
+/// Persisted native window frame and maximized state, restored on the next launch.
+@derive(std.Json, std.Eq)
+pub struct WindowState {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub width: f64 = 0.0
+    pub height: f64 = 0.0
+    pub maximized: bool = false
+}
+
+const WINDOW_STATE_FILE: str = "window.json"
 
 /// Minimum window size matching the native window host's `minSize`.
 pub const MIN_WINDOW_WIDTH: f64 = 640.0
