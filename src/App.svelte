@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { APP_NAME, APP_TAGLINE } from './lib/about';
   import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import {
     APPEARANCES,
@@ -276,22 +275,6 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <main class="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
-  <header class="flex flex-wrap items-center justify-between gap-2">
-    <div>
-      <h1 class="text-xl font-semibold tracking-tight text-zinc-50 light:text-zinc-900">
-        {APP_NAME}
-      </h1>
-      <p class="text-sm text-zinc-400 light:text-zinc-600">{APP_TAGLINE}</p>
-    </div>
-    <div class="flex items-center gap-2">
-      <span
-        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
-      >
-        {shortcutLabel}
-      </span>
-    </div>
-  </header>
-
   <div class="flex flex-wrap items-center justify-between gap-3">
     <fieldset
       class="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-1 light:border-zinc-200 light:bg-white"
@@ -317,6 +300,11 @@
 
     <div class="flex items-center gap-2">
       <span
+        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
+      >
+        {shortcutLabel}
+      </span>
+      <span
         class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
         aria-live="polite"
       >
@@ -332,7 +320,7 @@
     </div>
   </div>
 
-  <section class="grid flex-1 gap-4 md:grid-cols-2" aria-label="Workspace">
+  <section class="grid flex-1 grid-cols-1 gap-4" aria-label="Workspace">
     <div class="flex flex-col gap-2">
       <label
         for="input"
