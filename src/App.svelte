@@ -273,85 +273,14 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <main class="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <fieldset
-      class="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-1 light:border-zinc-200 light:bg-white"
-    >
-      <legend class="sr-only">Separator</legend>
-      {#each SEPARATORS as sep (sep)}
-        <label class="relative cursor-pointer select-none">
-          <input
-            type="radio"
-            name="separator"
-            value={sep}
-            bind:group={separator}
-            class="peer sr-only"
-          />
-          <span
-            class="block rounded-md px-3 py-1 text-sm font-medium text-zinc-400 transition-colors peer-checked:bg-zinc-100 peer-checked:text-zinc-950 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400 light:text-zinc-600 light:peer-checked:bg-zinc-900 light:peer-checked:text-zinc-50 light:peer-focus-visible:ring-zinc-500"
-          >
-            {separatorNames[sep]} <span class="font-mono">{sep}</span>
-          </span>
-        </label>
-      {/each}
-    </fieldset>
-  </div>
-
   <section class="grid flex-1 grid-cols-1 gap-4" aria-label="Workspace">
     <div class="flex flex-col gap-2">
-      <div class="flex items-center justify-between gap-2">
-        <label
-          for="input"
-          class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
-        >
-          Input
-        </label>
-        <button
-          type="button"
-          onclick={copyOutput}
-          disabled={!output}
-          class="inline-flex min-w-32 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 light:focus-visible:ring-zinc-500 light:disabled:bg-zinc-200 light:disabled:text-zinc-400 {copyButtonClass}"
-        >
-          {#if feedback === 'copied'}
-            <svg
-              viewBox="0 0 24 24"
-              class="size-4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <path d="m5 13 4 4 10-10" />
-            </svg>
-            {copyLabel}
-          {:else if feedback === 'failed'}
-            <svg
-              viewBox="0 0 24 24"
-              class="size-4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-            {copyLabel}
-          {:else}
-            <svg
-              viewBox="0 0 24 24"
-              class="size-4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <rect x="9" y="9" width="11" height="11" rx="2" />
-              <path d="M5 15V6a2 2 0 0 1 2-2h9" />
-            </svg>
-            {copyLabel}
-          {/if}
-        </button>
-      </div>
+      <label
+        for="input"
+        class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
+      >
+        Input
+      </label>
       <textarea
         id="input"
         bind:this={inputEl}
@@ -379,12 +308,83 @@
     </div>
 
     <div class="flex flex-col gap-2">
-      <label
-        for="output"
-        class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
-      >
-        Output
-      </label>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label
+          for="output"
+          class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
+        >
+          Output
+        </label>
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="separator-label" class="text-sm text-zinc-400 light:text-zinc-600">Join with</span>
+          <fieldset
+            aria-labelledby="separator-label"
+            class="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/60 p-1 light:border-zinc-200 light:bg-white"
+          >
+            {#each SEPARATORS as sep (sep)}
+              <label class="relative cursor-pointer select-none">
+                <input
+                  type="radio"
+                  name="separator"
+                  value={sep}
+                  bind:group={separator}
+                  class="peer sr-only"
+                />
+                <span
+                  class="block rounded-md px-3 py-1 text-sm font-medium text-zinc-400 transition-colors peer-checked:bg-zinc-100 peer-checked:text-zinc-950 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400 light:text-zinc-600 light:peer-checked:bg-zinc-900 light:peer-checked:text-zinc-50 light:peer-focus-visible:ring-zinc-500"
+                >
+                  <span class="font-mono">{sep}</span> {separatorNames[sep]}
+                </span>
+              </label>
+            {/each}
+          </fieldset>
+          <button
+            type="button"
+            onclick={copyOutput}
+            disabled={!output}
+            class="inline-flex min-w-32 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 light:focus-visible:ring-zinc-500 light:disabled:bg-zinc-200 light:disabled:text-zinc-400 {copyButtonClass}"
+          >
+            {#if feedback === 'copied'}
+              <svg
+                viewBox="0 0 24 24"
+                class="size-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="m5 13 4 4 10-10" />
+              </svg>
+              {copyLabel}
+            {:else if feedback === 'failed'}
+              <svg
+                viewBox="0 0 24 24"
+                class="size-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+              {copyLabel}
+            {:else}
+              <svg
+                viewBox="0 0 24 24"
+                class="size-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+              </svg>
+              {copyLabel}
+            {/if}
+          </button>
+        </div>
+      </div>
       <textarea
         id="output"
         readonly
