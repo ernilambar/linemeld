@@ -43,6 +43,7 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 - Joining does not escape separator characters inside values — do not add escaping unless requirements change.
 - Desktop target is macOS 15+ on Apple Silicon (arm64) only. Build outputs go to `release/` (gitignored).
 - App icon master is `assets/icon.svg`; `scripts/make-icon.py` regenerates `assets/icon.icns` and `assets/icon.png` (needs macOS `sips`/`iconutil`). `build-app.sh` bundles `icon.icns` and sets `CFBundleIconFile`.
+- Avoid mentioning the app name in code, UI strings, and comments whenever possible. Where it is required, use the existing single source (`APP_NAME` in `src/lib/about.ts`, `TITLE` in `backend/main.blood`) instead of hardcoding it, so a future rename stays maintainable.
 
 ## Quality gate
 

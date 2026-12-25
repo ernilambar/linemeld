@@ -2,6 +2,15 @@
 
 Thanks for improving Linelet. It is a local macOS utility (Apple Silicon, macOS 15+): a Svelte 5 frontend served by a Blood backend that also hosts a native WKWebView window.
 
+All processing stays local to the machine: the backend listens on the loopback interface only. The app targets macOS 15+ on Apple Silicon (arm64).
+
+## Architecture
+
+- **Frontend** (`src/`): Svelte 5 SPA. Sends input and separator to the backend and handles UI state and clipboard copy.
+- **Backend** (`backend/`): Blood package. Serves the built frontend from `dist/`, exposes `/api/transform`, `/api/input`, `/api/settings`, and `/api/health` on `127.0.0.1`, and opens a native window through WKWebView.
+
+Stack: Svelte 5 (runes) · Vite · TypeScript · Tailwind CSS v4 · Vitest · Blood (HTTP server, JSON, WKWebView FFI)
+
 ## Prerequisites
 
 - macOS 15+ on Apple Silicon
@@ -20,7 +29,15 @@ pnpm backend   # Blood backend on http://127.0.0.1:8080 (HTTP only)
 pnpm dev       # Vite dev server at http://localhost:5173, proxies /api to :8080
 ```
 
-Set `LINELET_PORT` in both terminals to use another backend port.
+Set `LINELET_PORT` in both terminals to use another backend port (for example `LINELET_PORT=18080 pnpm backend`), or set `LINELET_BACKEND_URL` for the Vite proxy target.
+
+For a single-process desktop run during development:
+
+```sh
+LINELET_DIST=dist backend/build/linelet   # after (cd backend && blood build -o build/linelet)
+```
+
+Backend flags: `--no-window` serves HTTP only until interrupted; `--port N` picks a fixed port. Environment overrides: `LINELET_PORT`, `LINELET_DIST`, `LINELET_DATA_DIR`.
 
 ## Building the app locally
 
@@ -37,7 +54,9 @@ open release/Linelet.app
 3. Assembles `release/Linelet.app` with `CFBundleIdentifier` `net.nilambar.linelet`, copying `dist/`, `assets/icon.icns`, `packaging/macos/Credits.html`, `LICENSE`, and `packaging/macos/Info.plist`, then stamps the `version` from `package.json` into `CFBundleShortVersionString`.
 4. Ad-hoc signs the bundle and writes `release/Linelet-macos-arm64.zip`.
 
-Both outputs live in `release/`, which is gitignored. To regenerate the icon, run `python3 scripts/make-icon.py`.
+Both outputs live in `release/`, which is gitignored. To regenerate the icon, run `python3 scripts/make-icon.py` (the icon master is `assets/icon.svg`).
+
+The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). `package.json` is the single source for the app version: `build-app.sh` stamps it into `CFBundleShortVersionString`.
 
 To install the freshly built app in `/Applications` and relaunch it (replacing any running copy):
 
@@ -79,6 +98,30 @@ No linter or formatter is configured. Match the existing style: 2-space indentat
 - Native window code lives in `backend/native/webview_mac.m` (Objective-C) against `backend/native/linelet_native.h`. It restores and captures the window frame and maximized state, hands external links to the default browser through the WKWebView navigation delegate, and adds About and Settings items to the native app menu.
 - UI, state, and interactions live in `src/App.svelte` and use Svelte 5 runes (`$state`, `$derived`, `$effect`).
 - If you change user-visible behavior, update `README.md` to match.
+
+## API
+
+`POST /api/transform` accepts JSON `{ "input": string, "separator": "|" | "," }` and returns `{ "lines": string[], "count": number, "output": string }`.
+
+- Unsupported separator: `400` with `{ "error": "..." }`.
+- Invalid JSON or wrong field types: `422` with an `application/problem+json` body.
+- Requests larger than 16 MiB are rejected with `413`.
+- `GET /api/health` returns `{ "ok": true }`.
+- `GET /api/input` returns `{ "input": string }` from the local store.
+- `PUT /api/input` (or `POST /api/input` for `sendBeacon`) with `{ "input": string }` atomically saves the text and returns `204`; invalid bodies return `422`, write failures return `500`.
+- `GET /api/settings` returns `{ "appearance": "system" | "light" | "dark" }` from `settings.json` (defaults to `system` when missing, malformed, or unsupported).
+- `PUT /api/settings` (or `POST /api/settings` for `sendBeacon`) with `{ "appearance": "system" | "light" | "dark" }` atomically saves the settings JSON and returns `204`; unsupported appearance values return `400`, invalid bodies return `422`, write failures return `500`.
+
+## CI and release
+
+CI uses two workflows:
+
+- `.github/workflows/check.yml` — fast frontend checks on `ubuntu-latest`, then Blood backend checks and `pnpm app:build` on `macos-15` (path-filtered, draft PRs skipped, concurrent runs cancelled).
+- `.github/workflows/release.yml` — runs on `v*` tags or manual `workflow_dispatch`, verifies the tag matches `package.json` via `scripts/check-version.sh`, builds the app on `macos-15`, and creates or updates the GitHub release with `Linelet-macos-arm64.zip`.
+
+### Cutting a release
+
+Ship `release/Linelet-macos-arm64.zip`. To cut a release, bump `version` in `package.json`, commit, then push a matching `vX.Y.Z` tag (or run the Release workflow manually). For web development only, `pnpm build` produces `dist/`, but the app requires the Blood API at `/api/transform`; static files alone are not functional.
 
 ## Before opening a pull request
 
