@@ -72,10 +72,11 @@ No linter or formatter is configured. Match the existing style: 2-space indentat
 - `src/lib/persistence.ts` loads and saves input through `/api/input`; update `src/lib/persistence.test.ts` when that contract changes.
 - Persisted input is stored in `~/Library/Application Support/Linelet/input.txt` by `backend/input_store.blood`. Use `LINELET_DATA_DIR` to point development runs at a temporary directory.
 - Persisted settings are stored as JSON in `~/Library/Application Support/Linelet/settings.json` by `backend/settings_store.blood`; update `backend/settings_store_tests.blood` when that behavior changes.
+- Persisted window frames and maximized state are stored as JSON in `~/Library/Application Support/Linelet/window.json` by `backend/window_state.blood`; update `backend/window_state_tests.blood` when that behavior changes.
 - HTTP routes and static serving live in `backend/app.blood`; startup and window wiring live in `backend/main.blood`.
 - `src/lib/about.ts` holds the metadata shown in the About dialog; the version comes from `package.json` through the Vite `define` in `vite.config.ts`.
 - `src/lib/settings.ts` resolves the appearance preference, talks to `GET/PUT /api/settings`, and toggles the `.light` class defined by the Tailwind `light:` variant in `src/app.css`; update `src/lib/settings.test.ts` when that behavior changes.
-- Native window code lives in `backend/native/webview_mac.m` (Objective-C) against `backend/native/linelet_native.h`. External links are handed to the default browser through the WKWebView navigation delegate, and the native app menu has About and Settings items.
+- Native window code lives in `backend/native/webview_mac.m` (Objective-C) against `backend/native/linelet_native.h`. It restores and captures the window frame and maximized state, hands external links to the default browser through the WKWebView navigation delegate, and adds About and Settings items to the native app menu.
 - UI, state, and interactions live in `src/App.svelte` and use Svelte 5 runes (`$state`, `$derived`, `$effect`).
 - If you change user-visible behavior, update `README.md` to match.
 

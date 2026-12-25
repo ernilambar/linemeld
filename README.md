@@ -22,6 +22,7 @@ All processing stays local to the machine: the backend listens on the loopback i
 - **About** opens a dialog showing the app name, version, platform, and stack. The native app menu also has **About Linelet**, which opens the standard macOS About panel, and links to external sites open in the default browser.
 - **Settings** (or `Cmd + ,`, or **Settings…** in the native app menu) opens the settings panel. Appearance can be **System** (follows macOS, the default), **Light**, or **Dark**; the choice applies immediately and is persisted as JSON in `<data dir>/settings.json` (`~/Library/Application Support/Linelet/settings.json`; override the directory with `LINELET_DATA_DIR`).
 - Input text is saved locally as you type and restored the next time the app opens (`~/Library/Application Support/Linelet/input.txt`; override the directory with `LINELET_DATA_DIR`).
+- The window's size, position, and maximized state are saved on close in `~/Library/Application Support/Linelet/window.json` (override with `LINELET_DATA_DIR`). The next launch restores the frame and reopens the window maximized if it was maximized; a saved frame that is no longer on any connected display is centered on the main screen.
 
 Values are joined as-is: separator characters inside a line are not escaped or quoted.
 

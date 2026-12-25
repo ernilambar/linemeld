@@ -117,7 +117,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
 }
 
 priv fn serve(prep: Prepared) -> u8
-    needs { http.App, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.sys.Stdio, std.tasks.Tasks, Native }
+    needs { http.App, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, Native }
     fails { std.sys.IoError, http.RouteConflict } {
     let listener: std.os.Fd = http.listen(prep.port)?
     defer std.sys.Net.close_quiet(move listener)
@@ -140,6 +140,26 @@ priv fn serve(prep: Prepared) -> u8
         return 0u8
     }
 
+    let stored_state: Option<WindowState> = load_window_state(prep.data_dir)
+    let layout: WindowLayout = match stored_state {
+        .Some(state) => WindowLayout {
+            x: state.x,
+            y: state.y,
+            width: state.width,
+            height: state.height,
+            maximized: if state.maximized { 1i32 } else { 0i32 },
+            has_frame: 1i32,
+        },
+        .None => WindowLayout {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 0.0,
+            maximized: 0i32,
+            has_frame: 0i32,
+        },
+    }
+
     let stop: std.sync.Atomic<bool> = std.sync.Atomic.new<bool>(false)
     let window_rc: i32 = scope {
         let server: std.tasks.Task<(), std.sys.IoError> = fork {
@@ -147,7 +167,7 @@ priv fn serve(prep: Prepared) -> u8
         }
         let url_bytes: [u8] = url
         let title_bytes: [u8] = TITLE
-        let rc: i32 = Native.webview_open(url_bytes, title_bytes, WINDOW_WIDTH, WINDOW_HEIGHT)
+        let rc: i32 = Native.webview_open(url_bytes, title_bytes, WINDOW_WIDTH, WINDOW_HEIGHT, mut layout)
         std.sync.Atomic.store(stop, true, std.sync.Ordering.Release)
         let served: Result<(), std.sys.IoError> = std.tasks.Task.join<(), std.sys.IoError>(move server)
         match move served {
@@ -159,6 +179,23 @@ priv fn serve(prep: Prepared) -> u8
     if window_rc != 0i32 {
         report("linelet: failed to open window (code ${window_rc})")
         return 1u8
+    }
+    let final_state: WindowState = WindowState {
+        x: layout.x,
+        y: layout.y,
+        width: layout.width,
+        height: layout.height,
+        maximized: layout.maximized != 0i32,
+    }
+    let saved: Result<(), std.sys.IoError> = try {
+        save_window_state(prep.data_dir, final_state)?
+        Result.Ok(())
+    } catch {
+        err => Result.Err(err),
+    }
+    match move saved {
+        .Ok(()) => (),
+        .Err(err) => report_io("linelet: failed to save window state", err),
     }
     0u8
 }

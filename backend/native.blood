@@ -1,11 +1,24 @@
 namespace linelet
 
+/// Native window frame passed to and updated by `native/webview_mac.m`.
+@repr(C)
+pub struct WindowLayout {
+    pub x: f64
+    pub y: f64
+    pub width: f64
+    pub height: f64
+    pub maximized: i32
+    pub has_frame: i32
+}
+
 /// C ABI implemented by `native/webview_mac.m` (WKWebView host for macOS).
 pub extern service Native {
     /// Opens a native window loading `url` and blocks until the window closes.
+    /// Restores `layout` when `has_frame` is nonzero, opens it maximized when
+    /// `maximized` is nonzero, and writes the final frame back into `layout`.
     /// Returns `0` on success, nonzero on failure.
     @target(os = "macos")
-    fn webview_open(url: [u8], title: [u8], width: i32, height: i32) -> i32 = "linelet_webview_open"
+    fn webview_open(url: [u8], title: [u8], width: i32, height: i32, mut layout: WindowLayout) -> i32 = "linelet_webview_open"
 
     /// Copies the UTF-8 path of the bundled `dist` directory into `out` (NUL-terminated)
     /// and returns its byte length, or `0` when unavailable or `out` is too small.
