@@ -151,7 +151,7 @@
     window.addEventListener(COPY_RESULT_EVENT, handleCopyResult);
     window.addEventListener(CLEAR_INPUT_EVENT, clearAll);
     const handlePageHide = () => {
-      if (restored) sendInputBeacon(input);
+      if (restored || dirty) sendInputBeacon(input);
       if (settingsLoaded) sendSettingsBeacon(settings);
       if (stateLoaded) sendStateBeacon(appState);
     };
@@ -160,10 +160,9 @@
       try {
         const saved = await loadInput();
         if (!dirty && input === '') input = saved;
-      } catch {
-        // Keep the empty editor when persisted input cannot be loaded.
-      } finally {
         restored = true;
+      } catch {
+        // Keep the empty editor, and leave the saved input alone until the user edits.
       }
     })();
     void (async () => {
@@ -214,7 +213,7 @@
   // Persist edits through the backend, serialized so the latest value wins.
   $effect(() => {
     const value = input;
-    if (!restored) return;
+    if (!restored && !dirty) return;
     queueSave(value);
   });
 

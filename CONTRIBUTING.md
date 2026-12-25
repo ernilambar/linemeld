@@ -109,7 +109,8 @@ No linter or formatter is configured. Match the existing style: 2-space indentat
 - Invalid JSON or wrong field types: `422` with an `application/problem+json` body.
 - Requests larger than 16 MiB are rejected with `413`.
 - `GET /api/health` returns `{ "ok": true }`.
-- `GET /api/input` returns `{ "input": string }` from the local store.
+- Requests with a non-loopback `Host`, or an `Origin` that is not `http://` on `127.0.0.1` or `localhost`, are rejected with `403`.
+- `GET /api/input` returns `{ "input": string }` from the local store (empty when nothing is saved); an unreadable file returns `500`.
 - `PUT /api/input` (or `POST /api/input` for `sendBeacon`) with `{ "input": string }` atomically saves the text and returns `204`; invalid bodies return `422`, write failures return `500`.
 - `GET /api/settings` returns `{ "appearance": "system" | "light" | "dark" }` from `settings.json` (missing, malformed, or unsupported values fall back to defaults).
 - `PUT /api/settings` (or `POST /api/settings` for `sendBeacon`) with the same shape atomically saves the settings JSON and returns `204`; omitted fields are saved as defaults, unsupported appearance values return `400`, invalid bodies return `422`, write failures return `500`.

@@ -18,6 +18,20 @@ Convert newline lists to a single delimited line.
 - Light, dark, and system appearance modes
 - Runs entirely locally with no network requests, using a free loopback port per launch so instances do not conflict
 
+## Install
+
+Requires macOS 15 or later on Apple Silicon.
+
+1. Download `Linemeld-macos-arm64.zip` from the [latest release](https://github.com/ernilambar/linemeld/releases/latest) and unzip it.
+2. Move `Linemeld.app` to `/Applications` and open it.
+3. The app is not notarized, so macOS blocks the first launch. Open **System Settings → Privacy & Security**, click **Open Anyway** next to the Linemeld message, and confirm.
+
+Or clear the quarantine flag before the first launch:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Linemeld.app
+```
+
 ## Usage
 
 1. Paste or type one value per line into the input box.

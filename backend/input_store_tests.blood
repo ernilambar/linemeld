@@ -2,22 +2,37 @@ namespace app
 
 test "load_input is empty when persistence is unavailable or missing" {
     provide { std.sys.MemFs } {
-        assert load_input("").input == ""
-        assert load_input("/missing-state").input == ""
+        assert load_input("")?.input == ""
+        assert load_input("/missing-state")?.input == ""
     }
 }
 
 test "save_input round-trips through an atomic file and creates the directory" {
     provide { std.sys.MemFs } {
         save_input("/state/nested", "alpha\nbeta\n")?
-        let loaded: InputState = load_input("/state/nested")
+        let loaded: InputState = load_input("/state/nested")?
         assert loaded.input == "alpha\nbeta\n"
 
         save_input("/state/nested", "")?
-        assert load_input("/state/nested").input == ""
+        assert load_input("/state/nested")?.input == ""
 
         save_input("", "ignored")?
-        assert load_input("").input == ""
+        assert load_input("")?.input == ""
+    }
+}
+
+test "load_input fails instead of returning empty input for an unreadable file" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/bad")?
+        let bytes: Vec<u8> = [0x61u8, 0xFFu8, 0x62u8]
+        std.sys.Fs.write(std.path.join("/bad", "input.txt"), bytes)?
+        let failed: bool = try {
+            load_input("/bad")?
+            false
+        } catch {
+            _ => true,
+        }
+        assert failed
     }
 }
 

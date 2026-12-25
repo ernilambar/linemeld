@@ -1,0 +1,17 @@
+namespace app
+
+test "is_local_request accepts loopback hosts and origins on any port" {
+    assert is_local_request("127.0.0.1:18080", Option.None)
+    assert is_local_request("localhost", Option.None)
+    assert is_local_request("127.0.0.1:18080", Option.Some("http://127.0.0.1:18080"))
+    assert is_local_request("127.0.0.1:18080", Option.Some("http://localhost:5173"))
+}
+
+test "is_local_request rejects foreign hosts and origins" {
+    assert !is_local_request("", Option.None)
+    assert !is_local_request("evil.example:18080", Option.None)
+    assert !is_local_request("127.0.0.1.evil.example", Option.None)
+    assert !is_local_request("127.0.0.1:18080", Option.Some("https://evil.example"))
+    assert !is_local_request("127.0.0.1:18080", Option.Some("http://localhost.evil.example"))
+    assert !is_local_request("127.0.0.1:18080", Option.Some("null"))
+}

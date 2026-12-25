@@ -30,13 +30,16 @@ layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.
     }
 
     fn handle(mut req: http.Request) -> http.Response {
+        if !is_local_request(req.header("host") ?? "", req.header("origin")) {
+            return http.Response.json(403u16, ApiError { error: "forbidden" })
+        }
         if http.unmatched_response(req) is .Some(answer) {
             return answer
         }
         match req.route_id() {
             1u32 => api_transform(req),
             2u32 => http.Response.json(200u16, Health { ok: true }),
-            3u32 => http.Response.json(200u16, load_input(data_dir)),
+            3u32 => api_load_input(data_dir),
             4u32 => api_save_input(data_dir, req),
             5u32 => api_save_input(data_dir, req),
             6u32 => http.Response.json(200u16, load_settings(data_dir)),
@@ -47,6 +50,26 @@ layer ApiApp(move dist_root: str, move data_dir: str): http.App needs { std.sys.
             11u32 => api_save_state(data_dir, req),
             _ => serve_static(dist_root, req),
         }
+    }
+}
+
+/// Whether `host` (a `Host` header value) names the loopback interface, on any port.
+fn is_loopback_host(host: str) -> bool {
+    host == "127.0.0.1"
+        || host == "localhost"
+        || host.starts_with("127.0.0.1:")
+        || host.starts_with("localhost:")
+}
+
+/// Whether a request comes from this app or a local dev server. Checking `Host` blocks
+/// DNS rebinding; checking `Origin` blocks writes from other websites.
+fn is_local_request(host: str, origin: Option<str>) -> bool {
+    if !is_loopback_host(host) {
+        return false
+    }
+    match origin {
+        .Some(value) => value.starts_with("http://") && is_loopback_host(value.replace("http://", "")),
+        .None => true,
     }
 }
 
@@ -68,6 +91,18 @@ priv fn api_transform(req: http.Request) -> http.Response {
     match move result {
         .Some(body) => http.Response.json(200u16, body),
         .None => http.Response.json(400u16, ApiError { error: QUOTE_ERROR }),
+    }
+}
+
+priv fn api_load_input(data_dir: str) -> http.Response needs { std.sys.Fs } {
+    let loaded: Option<InputState> = try {
+        Option.Some(load_input(data_dir)?)
+    } catch {
+        _ => Option.None,
+    }
+    match move loaded {
+        .Some(state) => http.Response.json(200u16, state),
+        .None => http.Response.json(500u16, ApiError { error: "failed to load input" }),
     }
 }
 

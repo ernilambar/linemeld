@@ -16,19 +16,18 @@ pub fn persistence_enabled(data_dir: str) -> bool {
     data_dir.len() > 0u64
 }
 
-/// Reads the saved input text, or an empty state when the store is disabled,
-/// missing, or unreadable.
-pub fn load_input(data_dir: str) -> InputState needs { std.sys.Fs } {
+/// Reads the saved input text, or an empty state when the store is disabled or
+/// missing. Fails when the file exists but cannot be read, so callers never
+/// mistake it for empty input and overwrite it.
+pub fn load_input(data_dir: str) -> InputState needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     if !persistence_enabled(data_dir) {
         return InputState { input: "" }
     }
     let path: str = std.path.join(data_dir, INPUT_FILE)
-    let text: Option<str> = try {
-        Option.Some(std.sys.Fs.read_text(path)?)
-    } catch {
-        _ => Option.None,
+    if !std.sys.Fs.exists(path)? {
+        return InputState { input: "" }
     }
-    InputState { input: text ?? "" }
+    InputState { input: std.sys.Fs.read_text(path)? }
 }
 
 /// Atomically writes `input` to the store, creating the directory when needed.
