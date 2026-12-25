@@ -43,11 +43,7 @@ EXECUTABLE=$(/usr/bin/plutil -extract CFBundleExecutable raw "$ROOT/packaging/ma
 
 ICON="$ROOT/assets/icon.icns"
 if [ ! -f "$ICON" ]; then
-  if ! command -v python3 >/dev/null 2>&1; then
-    echo "build-app: assets/icon.icns is missing and python3 is required to generate it" >&2
-    exit 1
-  fi
-  python3 "$ROOT/scripts/make-icon.py"
+  sh "$ROOT/scripts/make-icon.sh"
 fi
 
 RELEASE="$ROOT/release"
