@@ -1,4 +1,4 @@
-namespace linelet
+namespace app
 
 /// Persisted editor state served by `GET/PUT/POST /api/input`.
 @derive(std.Json, std.Eq)

@@ -1,15 +1,15 @@
 {
-  "name": "linelet",
+  "name": "linemeld",
   "version": "0.1.0",
   "private": true,
   "description": "Convert newline lists to a single delimited line.",
-  "homepage": "https://github.com/ernilambar/linelet",
+  "homepage": "https://github.com/ernilambar/linemeld",
   "bugs": {
-    "url": "https://github.com/ernilambar/linelet/issues"
+    "url": "https://github.com/ernilambar/linemeld/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ernilambar/linelet.git"
+    "url": "git+https://github.com/ernilambar/linemeld.git"
   },
   "license": "MIT",
   "author": {
@@ -20,7 +20,7 @@
   "scripts": {
     "app:build": "sh scripts/build-app.sh",
     "app:dev": "sh scripts/dev.sh",
-    "backend": "pnpm build && cd backend && LINELET_DIST=../dist LINELET_PORT_FILE=../.linelet-port blood run -- --no-window",
+    "backend": "pnpm build && cd backend && APP_DIST=../dist APP_PORT_FILE=../.backend-port blood run -- --no-window",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "dev": "vite",

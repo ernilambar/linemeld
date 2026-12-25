@@ -1,4 +1,4 @@
-namespace linelet
+namespace app
 
 /// Native window frame passed to and updated by `native/webview_mac.m`.
 @repr(C)
@@ -18,12 +18,12 @@ pub extern service Native {
     /// `maximized` is nonzero, and writes the final frame back into `layout`.
     /// Returns `0` on success, nonzero on failure.
     @target(os = "macos")
-    fn webview_open(url: [u8], title: [u8], width: i32, height: i32, mut layout: WindowLayout) -> i32 = "linelet_webview_open"
+    fn webview_open(url: [u8], title: [u8], width: i32, height: i32, mut layout: WindowLayout) -> i32 = "shell_webview_open"
 
     /// Copies the UTF-8 path of the bundled `dist` directory into `out` (NUL-terminated)
     /// and returns its byte length, or `0` when unavailable or `out` is too small.
     @target(os = "macos")
-    fn resource_copy(mut out: [u8]) -> u64 = "linelet_resource_copy"
+    fn resource_copy(mut out: [u8]) -> u64 = "shell_resource_copy"
 }
 
 /// Bundled static asset directory reported by the native shell, if any.

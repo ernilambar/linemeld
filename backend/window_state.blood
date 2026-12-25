@@ -1,4 +1,4 @@
-	namespace linelet
+	namespace app
 	
 	/// Persisted native window frame and maximized state, restored on the next launch.
 	@derive(std.Json, std.Eq)

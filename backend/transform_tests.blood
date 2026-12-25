@@ -1,4 +1,4 @@
-namespace linelet
+namespace app
 
 test "parse_lines matches the frontend contract" {
     let cases: Vec<(str, Vec<str>)> = [

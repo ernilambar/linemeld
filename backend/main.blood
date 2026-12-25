@@ -1,6 +1,6 @@
-namespace linelet
+namespace app
 
-pub const TITLE: str = "Linelet"
+pub const TITLE: str = "Linemeld"
 const WINDOW_WIDTH: i32 = 1040i32
 const WINDOW_HEIGHT: i32 = 760i32
 const TICK_MS: u64 = 25u64
@@ -80,18 +80,18 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
         i += 1u64
     }
     if !port_set {
-        if std.sys.Env.var_non_empty("LINELET_PORT") is .Some(raw) {
+        if std.sys.Env.var_non_empty("APP_PORT") is .Some(raw) {
             match parse_port(raw) {
                 .Some(value) => port = value,
                 .None => {
-                    report("${TITLE}: invalid LINELET_PORT: ${raw}")
+                    report("${TITLE}: invalid APP_PORT: ${raw}")
                     return Prepared { dist_root: "", data_dir: "", port: port, no_window: no_window, exit_code: 2u8 }
                 },
             }
         }
     }
 
-    let data_dir: str = match std.sys.Env.var_non_empty("LINELET_DATA_DIR") {
+    let data_dir: str = match std.sys.Env.var_non_empty("APP_DATA_DIR") {
         .Some(value) => value,
         .None => match std.sys.Env.var_non_empty("HOME") {
             .Some(home) => std.path.join(home, DEFAULT_DATA_SUBDIR),
@@ -99,7 +99,7 @@ priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Na
         },
     }
 
-    let dist_root: str = match std.sys.Env.var_non_empty("LINELET_DIST") {
+    let dist_root: str = match std.sys.Env.var_non_empty("APP_DIST") {
         .Some(value) => value,
         .None => resource_dir() ?? "dist",
     }
@@ -122,7 +122,7 @@ priv fn serve(prep: Prepared) -> u8
     let listener: std.os.Fd = http.listen(prep.port)?
     defer std.sys.Net.close_quiet(move listener)
     let bound_port: u16 = std.sys.Net.local_port(listener)?
-    let port_file: str = match std.sys.Env.var_non_empty("LINELET_PORT_FILE") {
+    let port_file: str = match std.sys.Env.var_non_empty("APP_PORT_FILE") {
         .Some(value) => value,
         .None => "",
     }

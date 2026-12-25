@@ -1,4 +1,4 @@
-namespace linelet
+namespace app
 
 test "load_settings is default when persistence is unavailable or missing" {
     provide { std.sys.MemFs } {

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the Svelte frontend and packages it with the Blood backend/native shell
-# into release/Linelet.app and release/Linelet-macos-arm64.zip.
+# into an app bundle and a zip in release/.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -34,6 +34,13 @@ if [ -z "$VERSION" ]; then
   exit 1
 fi
 
+APP_NAME=$(sed -n "s/^export const APP_NAME = '\(.*\)';$/\1/p" "$ROOT/src/lib/about.ts")
+if [ -z "$APP_NAME" ]; then
+  echo "build-app: src/lib/about.ts has no APP_NAME" >&2
+  exit 1
+fi
+EXECUTABLE=$(/usr/bin/plutil -extract CFBundleExecutable raw "$ROOT/packaging/macos/Info.plist")
+
 ICON="$ROOT/assets/icon.icns"
 if [ ! -f "$ICON" ]; then
   if ! command -v python3 >/dev/null 2>&1; then
@@ -48,13 +55,13 @@ mkdir -p "$RELEASE"
 
 pnpm build
 
-BIN="$RELEASE/linelet-macos-arm64"
+BIN="$RELEASE/$EXECUTABLE-macos-arm64"
 (cd "$ROOT/backend" && blood build -o "$BIN")
 
-APP="$RELEASE/Linelet.app"
+APP="$RELEASE/$APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/linelet"
+cp "$BIN" "$APP/Contents/MacOS/$EXECUTABLE"
 rm -f "$BIN"
 cp -R "$ROOT/dist" "$APP/Contents/Resources/dist"
 cp "$ICON" "$APP/Contents/Resources/icon.icns"
@@ -67,7 +74,7 @@ if ! codesign --force --deep --sign - "$APP" >/dev/null 2>&1; then
   echo "build-app: ad-hoc codesign failed; app can still run locally" >&2
 fi
 
-ZIP="$RELEASE/Linelet-macos-arm64.zip"
+ZIP="$RELEASE/$APP_NAME-macos-arm64.zip"
 rm -f "$ZIP"
 ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
 

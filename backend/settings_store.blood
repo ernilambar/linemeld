@@ -1,4 +1,4 @@
-namespace linelet
+namespace app
 
 /// Persisted app settings served by `GET/PUT/POST /api/settings`.
 @derive(std.Json, std.Eq)

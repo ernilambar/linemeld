@@ -5,7 +5,7 @@
 #include <math.h>
 #include <string.h>
 
-#include "linelet_native.h"
+#include "shell_native.h"
 
 static const CGFloat kMinWindowWidth = 640.0;
 static const CGFloat kMinWindowHeight = 480.0;
@@ -13,17 +13,17 @@ static const CGFloat kMinWindowHeight = 480.0;
 static NSWindow *g_window = nil;
 static WKWebView *g_webview = nil;
 static id<NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate> g_delegate = nil;
-static linelet_window_state *g_state = NULL;
+static shell_window_state *g_state = NULL;
 static NSRect g_normal_frame;
 static BOOL g_has_normal_frame = NO;
 static BOOL g_state_captured = NO;
 static BOOL g_checking_zoomed = NO;
 
-static BOOL linelet_window_is_fullscreen(NSWindow *window) {
+static BOOL shell_window_is_fullscreen(NSWindow *window) {
     return (window.styleMask & NSWindowStyleMaskFullScreen) != 0;
 }
 
-static BOOL linelet_window_is_zoomed(NSWindow *window) {
+static BOOL shell_window_is_zoomed(NSWindow *window) {
     // AppKit may ask the delegate for the standard frame while evaluating
     // isZoomed, so guard the query to keep the delegate from re-entering.
     if (g_checking_zoomed) {
@@ -35,23 +35,23 @@ static BOOL linelet_window_is_zoomed(NSWindow *window) {
     return zoomed;
 }
 
-static BOOL linelet_window_is_maximized(NSWindow *window) {
-    return linelet_window_is_zoomed(window) || linelet_window_is_fullscreen(window);
+static BOOL shell_window_is_maximized(NSWindow *window) {
+    return shell_window_is_zoomed(window) || shell_window_is_fullscreen(window);
 }
 
-static void linelet_remember_normal_frame(NSWindow *window) {
-    if (window == nil || linelet_window_is_maximized(window)) {
+static void shell_remember_normal_frame(NSWindow *window) {
+    if (window == nil || shell_window_is_maximized(window)) {
         return;
     }
     g_normal_frame = window.frame;
     g_has_normal_frame = YES;
 }
 
-static void linelet_capture_window_state(NSWindow *window) {
+static void shell_capture_window_state(NSWindow *window) {
     if (g_state == NULL || g_state_captured || window == nil) {
         return;
     }
-    const BOOL maximized = linelet_window_is_maximized(window);
+    const BOOL maximized = shell_window_is_maximized(window);
     NSRect frame = window.frame;
     if (maximized && g_has_normal_frame) {
         frame = g_normal_frame;
@@ -65,7 +65,7 @@ static void linelet_capture_window_state(NSWindow *window) {
     g_state_captured = YES;
 }
 
-static BOOL linelet_frame_is_reachable(NSRect frame) {
+static BOOL shell_frame_is_reachable(NSRect frame) {
     for (NSScreen *screen in [NSScreen screens]) {
         NSRect intersection = NSIntersectionRect(frame, screen.visibleFrame);
         if (intersection.size.width >= 80.0 && intersection.size.height >= 24.0) {
@@ -75,8 +75,8 @@ static BOOL linelet_frame_is_reachable(NSRect frame) {
     return NO;
 }
 
-static NSRect linelet_constrain_frame(NSRect frame) {
-    if (linelet_frame_is_reachable(frame)) {
+static NSRect shell_constrain_frame(NSRect frame) {
+    if (shell_frame_is_reachable(frame)) {
         return frame;
     }
     NSScreen *screen = [NSScreen mainScreen];
@@ -104,7 +104,7 @@ static NSRect linelet_constrain_frame(NSRect frame) {
     );
 }
 
-static BOOL linelet_state_has_frame(const linelet_window_state *state) {
+static BOOL shell_state_has_frame(const shell_window_state *state) {
     if (state == NULL || state->has_frame == 0) {
         return NO;
     }
@@ -115,7 +115,7 @@ static BOOL linelet_state_has_frame(const linelet_window_state *state) {
     return state->width >= kMinWindowWidth && state->height >= kMinWindowHeight;
 }
 
-static void linelet_stop_event_loop(void) {
+static void shell_stop_event_loop(void) {
     // Break out of `[NSApp run]` instead of letting AppKit terminate the process,
     // so the Blood caller gets the final frame and can persist it before exiting.
     [NSApp stop:nil];
@@ -131,10 +131,10 @@ static void linelet_stop_event_loop(void) {
     [NSApp postEvent:wake atStart:YES];
 }
 
-@interface LineletAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate>
+@interface ShellAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate>
 @end
 
-@implementation LineletAppDelegate
+@implementation ShellAppDelegate
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
     (void)sender;
@@ -143,40 +143,40 @@ static void linelet_stop_event_loop(void) {
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     (void)sender;
-    linelet_capture_window_state(g_window);
-    linelet_stop_event_loop();
+    shell_capture_window_state(g_window);
+    shell_stop_event_loop();
     return NSTerminateCancel;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification {
     (void)notification;
-    linelet_capture_window_state(g_window);
+    shell_capture_window_state(g_window);
 }
 
 - (void)windowWillClose:(NSNotification *)notification {
-    linelet_capture_window_state((NSWindow *)notification.object);
-    linelet_stop_event_loop();
+    shell_capture_window_state((NSWindow *)notification.object);
+    shell_stop_event_loop();
 }
 
 - (void)windowDidMove:(NSNotification *)notification {
-    linelet_remember_normal_frame((NSWindow *)notification.object);
+    shell_remember_normal_frame((NSWindow *)notification.object);
 }
 
 - (void)windowDidResize:(NSNotification *)notification {
-    linelet_remember_normal_frame((NSWindow *)notification.object);
+    shell_remember_normal_frame((NSWindow *)notification.object);
 }
 
 - (void)windowWillEnterFullScreen:(NSNotification *)notification {
-    linelet_remember_normal_frame((NSWindow *)notification.object);
+    shell_remember_normal_frame((NSWindow *)notification.object);
 }
 
 - (void)windowDidExitFullScreen:(NSNotification *)notification {
-    linelet_remember_normal_frame((NSWindow *)notification.object);
+    shell_remember_normal_frame((NSWindow *)notification.object);
 }
 
 - (NSRect)windowWillUseStandardFrame:(NSWindow *)window defaultFrame:(NSRect)newFrame {
     if (!g_checking_zoomed) {
-        linelet_remember_normal_frame(window);
+        shell_remember_normal_frame(window);
     }
     return newFrame;
 }
@@ -216,7 +216,7 @@ static void linelet_stop_event_loop(void) {
 
 @end
 
-static void install_menus(NSString *title, LineletAppDelegate *delegate) {
+static void install_menus(NSString *title, ShellAppDelegate *delegate) {
     NSMenu *menubar = [[NSMenu alloc] init];
     [NSApp setMainMenu:menubar];
 
@@ -265,14 +265,14 @@ static void install_menus(NSString *title, LineletAppDelegate *delegate) {
     editItem.submenu = editMenu;
 }
 
-int32_t linelet_webview_open(
+int32_t shell_webview_open(
     const uint8_t *url_bytes,
     size_t url_len,
     const uint8_t *title_bytes,
     size_t title_len,
     int32_t width,
     int32_t height,
-    linelet_window_state *state
+    shell_window_state *state
 ) {
     if (url_bytes == NULL || url_len == 0 || title_bytes == NULL || title_len == 0) {
         return 2;
@@ -297,7 +297,7 @@ int32_t linelet_webview_open(
 
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];
-        LineletAppDelegate *delegate = [[LineletAppDelegate alloc] init];
+        ShellAppDelegate *delegate = [[ShellAppDelegate alloc] init];
         app.delegate = delegate;
         g_delegate = delegate;
         g_state = state;
@@ -320,7 +320,7 @@ int32_t linelet_webview_open(
         window.backgroundColor = [NSColor windowBackgroundColor];
         window.delegate = delegate;
 
-        const BOOL restore_frame = linelet_state_has_frame(state);
+        const BOOL restore_frame = shell_state_has_frame(state);
         if (restore_frame) {
             NSRect saved = NSMakeRect(
                 (CGFloat)state->x,
@@ -328,7 +328,7 @@ int32_t linelet_webview_open(
                 (CGFloat)state->width,
                 (CGFloat)state->height
             );
-            [window setFrame:linelet_constrain_frame(saved) display:NO];
+            [window setFrame:shell_constrain_frame(saved) display:NO];
         }
 
         WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
@@ -343,7 +343,7 @@ int32_t linelet_webview_open(
         if (!restore_frame) {
             [window center];
         }
-        linelet_remember_normal_frame(window);
+        shell_remember_normal_frame(window);
         if (state != NULL && state->maximized != 0) {
             [window zoom:nil];
         }
@@ -352,7 +352,7 @@ int32_t linelet_webview_open(
         [window makeKeyAndOrderFront:nil];
         [app activateIgnoringOtherApps:YES];
         [app run];
-        linelet_capture_window_state(g_window);
+        shell_capture_window_state(g_window);
         g_webview = nil;
         g_window = nil;
         g_delegate = nil;
@@ -363,7 +363,7 @@ int32_t linelet_webview_open(
     return 0;
 }
 
-uint64_t linelet_resource_copy(uint8_t *out, size_t out_len) {
+uint64_t shell_resource_copy(uint8_t *out, size_t out_len) {
     if (out == NULL || out_len == 0) {
         return 0;
     }

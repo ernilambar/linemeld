@@ -1,4 +1,4 @@
-namespace linelet
+namespace app
 
 @derive(std.Json)
 priv struct ApiError {

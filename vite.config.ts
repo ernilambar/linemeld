@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
-const PORT_FILE = resolve(process.cwd(), '.linelet-port');
+const PORT_FILE = resolve(process.cwd(), '.backend-port');
 
 function readPortFile(): string | undefined {
   try {
@@ -16,7 +16,7 @@ function readPortFile(): string | undefined {
 }
 
 const watchPortFile: Plugin = {
-  name: 'linelet-backend-port',
+  name: 'backend-port',
   configureServer(server) {
     server.watcher.add(PORT_FILE);
     let pending = false;
@@ -34,11 +34,11 @@ const watchPortFile: Plugin = {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
-  const envPort = env.LINELET_PORT?.trim();
+  const envPort = env.APP_PORT?.trim();
   const fixedPort = envPort && envPort !== '0' ? envPort : undefined;
   const port = fixedPort ?? readPortFile() ?? '8080';
-  const target = env.LINELET_BACKEND_URL || `http://127.0.0.1:${port}`;
-  const watchPort = !env.LINELET_BACKEND_URL && !fixedPort;
+  const target = env.APP_BACKEND_URL || `http://127.0.0.1:${port}`;
+  const watchPort = !env.APP_BACKEND_URL && !fixedPort;
   return {
     plugins: [tailwindcss(), svelte(), watchPort ? watchPortFile : null],
     server: {

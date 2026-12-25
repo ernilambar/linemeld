@@ -12,19 +12,25 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
-SRC="$ROOT/release/Linelet.app"
-APP_DIR="${LINELET_APP_DIR:-/Applications}"
-DEST="$APP_DIR/Linelet.app"
+APP_NAME=$(sed -n "s/^export const APP_NAME = '\(.*\)';$/\1/p" "$ROOT/src/lib/about.ts")
+if [ -z "$APP_NAME" ]; then
+  echo "dev: src/lib/about.ts has no APP_NAME" >&2
+  exit 1
+fi
+
+SRC="$ROOT/release/$APP_NAME.app"
+APP_DIR="${APP_DIR:-/Applications}"
+DEST="$APP_DIR/$APP_NAME.app"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 pnpm app:build
 
 if [ ! -d "$APP_DIR" ]; then
-  echo "dev: missing $APP_DIR (set LINELET_APP_DIR to an existing directory)" >&2
+  echo "dev: missing $APP_DIR (set APP_DIR to an existing directory)" >&2
   exit 1
 fi
 if [ ! -w "$APP_DIR" ]; then
-  echo "dev: $APP_DIR is not writable (set LINELET_APP_DIR to a writable directory)" >&2
+  echo "dev: $APP_DIR is not writable (set APP_DIR to a writable directory)" >&2
   exit 1
 fi
 

@@ -4,5 +4,5 @@ dist-ssr/
 release/
 backend/build/
 *.local
-.linelet-port
+.backend-port
 .DS_Store

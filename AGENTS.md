@@ -2,7 +2,7 @@
 
 ## Overview
 
-Linelet converts newline lists to a single delimited line. It is a native macOS app for Apple Silicon (macOS 15+): a Svelte 5 SPA frontend served by a Blood backend that also opens a native WKWebView window. All processing stays local; the backend binds `127.0.0.1` only, using an OS-assigned free port by default.
+Linemeld converts newline lists to a single delimited line. It is a native macOS app for Apple Silicon (macOS 15+): a Svelte 5 SPA frontend served by a Blood backend that also opens a native WKWebView window. All processing stays local; the backend binds `127.0.0.1` only, using an OS-assigned free port by default.
 
 ## Setup
 
@@ -22,8 +22,8 @@ pnpm backend   # build dist/ and run the Blood backend on a free loopback port (
 pnpm test      # Vitest frontend tests
 pnpm check     # svelte-check typecheck (Svelte + TypeScript)
 pnpm build     # production frontend build to dist/
-pnpm app:build # package release/Linelet.app and release/Linelet-macos-arm64.zip
-pnpm app:dev   # build, install to /Applications/Linelet.app, and open it
+pnpm app:build # package release/Linemeld.app and release/Linemeld-macos-arm64.zip
+pnpm app:dev   # build, install to /Applications/Linemeld.app, and open it
 (cd backend && blood check)   # Blood type-check
 (cd backend && blood test)    # Blood transform tests
 ```
@@ -34,11 +34,11 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 
 - Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `join_lines`, `transform`, `Separator` validation): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
 - `src/lib/transform.ts` is a thin API client for `POST /api/transform`; its tests mock `fetch`. Never duplicate parse/join logic in the frontend.
-- Input persistence lives in `backend/input_store.blood` (`load_input`, `save_input`, atomic writes) and `src/lib/persistence.ts` (`loadInput`, `saveInput`, `sendInputBeacon`). Default store: `~/Library/Application Support/Linelet/input.txt`; `LINELET_DATA_DIR` overrides it.
-- Port selection lives in `backend/main.blood`: the backend binds a free loopback port by default (`--port` or `LINELET_PORT` fixes it). `pnpm backend` sets `LINELET_PORT_FILE=.linelet-port` for the Vite dev proxy, which reads and watches that file in `vite.config.ts`.
+- Input persistence lives in `backend/input_store.blood` (`load_input`, `save_input`, atomic writes) and `src/lib/persistence.ts` (`loadInput`, `saveInput`, `sendInputBeacon`). Default store: `~/Library/Application Support/Linemeld/input.txt`; `APP_DATA_DIR` overrides it.
+- Port selection lives in `backend/main.blood`: the backend binds a free loopback port by default (`--port` or `APP_PORT` fixes it). `pnpm backend` sets `APP_PORT_FILE=.backend-port` for the Vite dev proxy, which reads and watches that file in `vite.config.ts`.
 - Window frame and maximized-state persistence lives in `backend/window_state.blood` (`load_window_state`, `save_window_state`), stored as `window.json` in the same data directory and applied/captured by the native shell.
 - HTTP routing and static hosting live in `backend/app.blood` (`ApiApp`: `/api/transform`, `/api/health`, `/api/input`, SPA fallback to `index.html`). Entry/wiring lives in `backend/main.blood`.
-- Native window FFI lives in `backend/native.blood` and `backend/native/webview_mac.m` (Objective-C WKWebView host), with the C ABI in `backend/native/linelet_native.h`.
+- Native window FFI lives in `backend/native.blood` and `backend/native/webview_mac.m` (Objective-C WKWebView host), with the C ABI in `backend/native/shell_native.h`.
 - Use Svelte 5 runes only (`$state`, `$derived`, `$effect`). No Svelte stores or legacy `$:` reactivity; UI and interaction logic live in `src/App.svelte`.
 - Tailwind CSS v4 via `@tailwindcss/vite`, imported in `src/app.css` with `@import "tailwindcss";`. There is no `tailwind.config.js`; the UI is dark-first (`color-scheme: dark`, zinc palette).
 - Joining does not escape separator characters inside values — do not add escaping unless requirements change.

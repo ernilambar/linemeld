@@ -57,8 +57,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Linelet-macos-arm64.zip
-          path: release/Linelet-macos-arm64.zip
+          name: Linemeld-macos-arm64.zip
+          path: release/Linemeld-macos-arm64.zip
           retention-days: 3
           if-no-files-found: error
 

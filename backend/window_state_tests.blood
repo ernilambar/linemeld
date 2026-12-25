@@ -1,4 +1,4 @@
-	namespace linelet
+	namespace app
 	
 	test "load_window_state is none when persistence is unavailable or missing" {
 	    provide { std.sys.MemFs } {
