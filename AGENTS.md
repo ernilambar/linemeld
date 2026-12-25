@@ -39,6 +39,7 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 - Tailwind CSS v4 via `@tailwindcss/vite`, imported in `src/app.css` with `@import "tailwindcss";`. There is no `tailwind.config.js`; the UI is dark-first (`color-scheme: dark`, zinc palette).
 - Joining does not escape separator characters inside values — do not add escaping unless requirements change.
 - Desktop target is macOS 15+ on Apple Silicon (arm64) only. Build outputs go to `release/` (gitignored).
+- App icon master is `assets/icon.svg`; `scripts/make-icon.py` regenerates `assets/icon.icns` and `assets/icon.png` (needs macOS `sips`/`iconutil`). `build-app.sh` bundles `icon.icns` and sets `CFBundleIconFile`.
 
 ## Quality gate
 

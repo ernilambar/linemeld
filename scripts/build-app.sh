@@ -34,6 +34,15 @@ if [ -z "$VERSION" ]; then
   exit 1
 fi
 
+ICON="$ROOT/assets/icon.icns"
+if [ ! -f "$ICON" ]; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "build-app: assets/icon.icns is missing and python3 is required to generate it" >&2
+    exit 1
+  fi
+  python3 "$ROOT/scripts/make-icon.py"
+fi
+
 RELEASE="$ROOT/release"
 mkdir -p "$RELEASE"
 
@@ -48,6 +57,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/linelet"
 rm -f "$BIN"
 cp -R "$ROOT/dist" "$APP/Contents/Resources/dist"
+cp "$ICON" "$APP/Contents/Resources/icon.icns"
 cp "$ROOT/packaging/macos/Info.plist" "$APP/Contents/Info.plist"
 /usr/bin/plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 
@@ -57,7 +67,7 @@ fi
 
 ZIP="$RELEASE/Linelet-macos-arm64.zip"
 rm -f "$ZIP"
-ditto -c -k --keepParent "$APP" "$ZIP"
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
 
 echo "Built $APP"
 echo "Built $ZIP"

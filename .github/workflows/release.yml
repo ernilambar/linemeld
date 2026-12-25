@@ -60,6 +60,11 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Fetch backend dependencies
+        run: |
+          cd backend
+          blood pkg fetch
+
       - name: Build macOS bundle
         run: pnpm app:build
 

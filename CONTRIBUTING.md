@@ -13,6 +13,7 @@ Thanks for improving Linelet. It is a local macOS utility (Apple Silicon, macOS 
 ## Setup
 
 ```sh
+export PATH="$HOME/.blood/bin:$PATH"   # Blood toolchain installed in Prerequisites
 pnpm install
 pnpm build
 pnpm backend   # Blood backend on http://127.0.0.1:8080 (HTTP only)
@@ -20,6 +21,23 @@ pnpm dev       # Vite dev server at http://localhost:5173, proxies /api to :8080
 ```
 
 Set `LINELET_PORT` in both terminals to use another backend port.
+
+## Building the app locally
+
+```sh
+export PATH="$HOME/.blood/bin:$PATH"
+pnpm app:build
+open release/Linelet.app
+```
+
+`pnpm app:build` runs `scripts/build-app.sh`, which:
+
+1. Builds the Svelte frontend into `dist/`.
+2. Compiles the Blood backend and WKWebView native shell.
+3. Assembles `release/Linelet.app`, copying `dist/`, `assets/icon.icns`, and `packaging/macos/Info.plist`, then stamps the `version` from `package.json` into `CFBundleShortVersionString`.
+4. Ad-hoc signs the bundle and writes `release/Linelet-macos-arm64.zip`.
+
+Both outputs live in `release/`, which is gitignored. To regenerate the icon, run `python3 scripts/make-icon.py`.
 
 ## Scripts
 
@@ -33,6 +51,8 @@ Set `LINELET_PORT` in both terminals to use another backend port.
 | `pnpm app:build` | Package `release/Linelet.app` and `release/Linelet-macos-arm64.zip` |
 | `(cd backend && blood check)` | Type-check the Blood backend |
 | `(cd backend && blood test)` | Run the Blood transform tests |
+| `python3 scripts/make-icon.py` | Regenerate `assets/icon.icns` and `assets/icon.png` from `assets/icon.svg` |
+| `scripts/check-version.sh vX.Y.Z` | Verify a release tag matches the `version` in `package.json` |
 
 No linter or formatter is configured. Match the existing style: 2-space indentation, single quotes, semicolons, and Tailwind utility classes.
 

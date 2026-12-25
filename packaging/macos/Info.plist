@@ -8,6 +8,8 @@
 	<string>Linelet</string>
 	<key>CFBundleExecutable</key>
 	<string>linelet</string>
+	<key>CFBundleIconFile</key>
+	<string>icon.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.linelet.app</string>
 	<key>CFBundleInfoDictionaryVersion</key>
