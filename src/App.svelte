@@ -23,8 +23,6 @@
     light: 'Light',
     dark: 'Dark',
   };
-  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
-  const shortcutLabel = isMac ? '⌘ + Enter to copy' : 'Ctrl + Enter to copy';
   const darkQuery =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-color-scheme: dark)')
@@ -297,55 +295,16 @@
         </label>
       {/each}
     </fieldset>
-
-    <div class="flex items-center gap-2">
-      <span
-        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
-      >
-        {shortcutLabel}
-      </span>
-      <span
-        class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
-        aria-live="polite"
-      >
-        {countLabel}
-      </span>
-      <button
-        type="button"
-        onclick={clearAll}
-        class="rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-300 transition-colors hover:border-zinc-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500 light:border-zinc-300 light:text-zinc-700 light:hover:border-zinc-400 light:hover:text-zinc-900 light:focus-visible:ring-zinc-400"
-      >
-        Clear
-      </button>
-    </div>
   </div>
 
   <section class="grid flex-1 grid-cols-1 gap-4" aria-label="Workspace">
     <div class="flex flex-col gap-2">
-      <label
-        for="input"
-        class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
-      >
-        Input
-      </label>
-      <textarea
-        id="input"
-        bind:this={inputEl}
-        bind:value={input}
-        oninput={markDirty}
-        placeholder={PLACEHOLDER}
-        spellcheck="false"
-        class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 font-mono text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-white light:text-zinc-900 light:placeholder:text-zinc-400 light:focus:border-zinc-400 light:focus:ring-zinc-200"
-      ></textarea>
-    </div>
-
-    <div class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-2">
         <label
-          for="output"
+          for="input"
           class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
         >
-          Output
+          Input
         </label>
         <button
           type="button"
@@ -393,6 +352,39 @@
           {/if}
         </button>
       </div>
+      <textarea
+        id="input"
+        bind:this={inputEl}
+        bind:value={input}
+        oninput={markDirty}
+        placeholder={PLACEHOLDER}
+        spellcheck="false"
+        class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 font-mono text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-white light:text-zinc-900 light:placeholder:text-zinc-400 light:focus:border-zinc-400 light:focus:ring-zinc-200"
+      ></textarea>
+      <div class="flex items-center justify-between gap-2">
+        <span
+          class="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-400 light:border-zinc-200 light:bg-white light:text-zinc-600"
+          aria-live="polite"
+        >
+          {countLabel}
+        </span>
+        <button
+          type="button"
+          onclick={clearAll}
+          class="rounded-md border border-zinc-700 px-2.5 py-1 text-sm text-zinc-300 transition-colors hover:border-zinc-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500 light:border-zinc-300 light:text-zinc-700 light:hover:border-zinc-400 light:hover:text-zinc-900 light:focus-visible:ring-zinc-400"
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label
+        for="output"
+        class="text-xs font-medium uppercase tracking-wider text-zinc-400 light:text-zinc-600"
+      >
+        Output
+      </label>
       <textarea
         id="output"
         readonly
