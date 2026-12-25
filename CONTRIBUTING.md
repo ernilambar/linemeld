@@ -122,11 +122,11 @@ No linter or formatter is configured. Match the existing style: 2-space indentat
 CI uses two workflows:
 
 - `.github/workflows/check.yml` — fast frontend checks on `ubuntu-latest`, then Blood backend checks and `pnpm app:build` on `macos-15` (path-filtered, draft PRs skipped, concurrent runs cancelled).
-- `.github/workflows/release.yml` — runs on `v*` tags or manual `workflow_dispatch`, verifies the tag matches `package.json` via `scripts/check-version.sh`, builds the app on `macos-15`, and creates or updates the GitHub release with `Linemeld-macos-arm64.zip`.
+- `.github/workflows/release.yml` — runs on `v*` tags only, verifies the tag matches `package.json` via `scripts/check-version.sh`, builds the app on `macos-15`, and creates the GitHub release with `Linemeld-macos-arm64.zip`.
 
 ### Cutting a release
 
-Ship `release/Linemeld-macos-arm64.zip`. To cut a release, bump `version` in `package.json`, commit, then push a matching `vX.Y.Z` tag (or run the Release workflow manually). For web development only, `pnpm build` produces `dist/`, but the app requires the Blood API at `/api/transform`; static files alone are not functional.
+Ship `release/Linemeld-macos-arm64.zip`. To cut a release, bump `version` in `package.json`, add a matching `CHANGELOG.md` entry (it becomes the release body; check it with `npx @nilambar/flatlog@3.2.0 validate X.Y.Z`), commit, then push a matching `vX.Y.Z` tag. For web development only, `pnpm build` produces `dist/`, but the app requires the Blood API at `/api/transform`; static files alone are not functional.
 
 ## Before opening a pull request
 

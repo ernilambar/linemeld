@@ -47,6 +47,10 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 - App icon masters are `assets/icon.svg` and `assets/icon-small.svg` (frameless, 16 and 32 px); `scripts/make-icon.sh` regenerates `assets/icon.icns` and `assets/icon.png` (needs macOS `sips`/`iconutil`). `build-app.sh` bundles `icon.icns` and sets `CFBundleIconFile`.
 - Avoid mentioning the app name in code, UI strings, and comments whenever possible. Where it is required, use the existing single source (`APP_NAME` in `src/lib/about.ts`, `TITLE` in `backend/main.blood`) instead of hardcoding it, so a future rename stays maintainable.
 
+## Changelog
+
+`CHANGELOG.md` is managed with `npx --yes @nilambar/flatlog@3.2.0` (`next`, `bullet "Added: Thing"`, `release X.Y.Z`, `validate X.Y.Z`). `release.yml` uses the tagged version's entry as the release body. Entries are flat bullets prefixed `Added:`, `Changed:`, or `Fixed:`, in that order.
+
 ## Quality gate
 
 Before declaring a task complete, run this exact sequence from the repository root and require exit code 0 from every command:
