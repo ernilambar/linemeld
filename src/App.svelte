@@ -44,14 +44,17 @@
   let systemPrefersDark = $state(darkQuery?.matches ?? false);
   let settingsOpen = $state(false);
   let inputEl: HTMLTextAreaElement | undefined;
+  let gutterEl: HTMLDivElement | undefined;
   let settingsDialogEl: HTMLDialogElement | undefined;
   let settingsCloseEl: HTMLButtonElement | undefined;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingSave: string | undefined;
   let saving = false;
 
+  const rowCount = $derived(input.split('\n').length);
+  const rowNumbers = $derived(Array.from({ length: rowCount }, (_, i) => i + 1).join('\n'));
   const countLabel = $derived(
-    unavailable ? 'Unavailable' : `${count} ${count === 1 ? 'line' : 'lines'}`,
+    unavailable ? 'Unavailable' : `${count} ${count === 1 ? 'item' : 'items'}`,
   );
   const copyLabel = $derived(
     feedback === 'copied' ? 'Copied!' : feedback === 'failed' ? 'Copy failed' : 'Copy',
@@ -83,6 +86,10 @@
   function queueSave(value: string) {
     pendingSave = value;
     void drainSaves();
+  }
+
+  function syncGutterScroll() {
+    if (gutterEl && inputEl) gutterEl.scrollTop = inputEl.scrollTop;
   }
 
   function markDirty() {
@@ -289,15 +296,32 @@
           {countLabel}
         </span>
       </div>
-      <textarea
-        id="input"
-        bind:this={inputEl}
-        bind:value={input}
-        oninput={markDirty}
-        placeholder={PLACEHOLDER}
-        spellcheck="false"
-        class="min-h-48 w-full flex-1 resize-y rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 font-mono text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-white light:text-zinc-900 light:placeholder:text-zinc-400 light:focus:border-zinc-400 light:focus:ring-zinc-200"
-      ></textarea>
+      <div
+        class="flex min-h-48 w-full flex-1 resize-y overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/60 font-mono text-sm leading-relaxed focus-within:border-zinc-500 focus-within:ring-2 focus-within:ring-zinc-700 md:min-h-64 light:border-zinc-300 light:bg-white light:focus-within:border-zinc-400 light:focus-within:ring-zinc-200"
+      >
+        <div
+          class="relative shrink-0 border-r border-zinc-800 light:border-zinc-200"
+          style:width="calc({Math.max(2, String(rowCount).length)}ch + 1.25rem)"
+          aria-hidden="true"
+        >
+          <!-- Extra bottom padding keeps the last rows aligned when a horizontal scrollbar shows. -->
+          <div
+            bind:this={gutterEl}
+            class="absolute inset-0 select-none overflow-hidden whitespace-pre px-2 pb-10 pt-3 text-right tabular-nums text-zinc-600 light:text-zinc-400"
+          >{rowNumbers}</div>
+        </div>
+        <textarea
+          id="input"
+          bind:this={inputEl}
+          bind:value={input}
+          oninput={markDirty}
+          onscroll={syncGutterScroll}
+          placeholder={PLACEHOLDER}
+          spellcheck="false"
+          wrap="off"
+          class="min-w-0 flex-1 resize-none overscroll-none bg-transparent p-3 text-zinc-100 placeholder:text-zinc-600 focus:outline-none light:text-zinc-900 light:placeholder:text-zinc-400"
+        ></textarea>
+      </div>
       <div class="flex items-center justify-end gap-2">
         <button
           type="button"
