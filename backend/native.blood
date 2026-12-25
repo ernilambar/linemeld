@@ -1,0 +1,26 @@
+namespace linelet
+
+/// C ABI implemented by `native/webview_mac.m` (WKWebView host for macOS).
+pub extern service Native {
+    /// Opens a native window loading `url` and blocks until the window closes.
+    /// Returns `0` on success, nonzero on failure.
+    @target(os = "macos")
+    fn webview_open(url: [u8], title: [u8], width: i32, height: i32) -> i32 = "linelet_webview_open"
+
+    /// Copies the UTF-8 path of the bundled `dist` directory into `out` (NUL-terminated)
+    /// and returns its byte length, or `0` when unavailable or `out` is too small.
+    @target(os = "macos")
+    fn resource_copy(mut out: [u8]) -> u64 = "linelet_resource_copy"
+}
+
+/// Bundled static asset directory reported by the native shell, if any.
+pub fn resource_dir() -> Option<str> needs { Native } {
+    let raw: Vec<u8> = Vec.filled<u8>(4096u64, 0u8)
+    let buf: [u8] = raw.slice_mut(0u64, 4096u64)
+    let len: u64 = Native.resource_copy(mut buf)
+    if len == 0u64 || len >= 4096u64 {
+        return Option.None
+    }
+    let all: [u8] = raw.view_of()
+    Option.Some(std.text.from_utf8_lossy(all[0..len]))
+}

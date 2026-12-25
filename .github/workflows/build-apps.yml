@@ -1,0 +1,50 @@
+name: Build macOS app
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build macOS arm64
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Blood
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh --version 0.0.23
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests and checks
+        run: |
+          pnpm test
+          pnpm check
+          (cd backend && blood pkg fetch && blood check && blood test)
+
+      - name: Build app
+        run: pnpm app:build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linelet-macos-arm64.zip
+          path: release/Linelet-macos-arm64.zip
+          if-no-files-found: error

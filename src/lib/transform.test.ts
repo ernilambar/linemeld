@@ -1,64 +1,68 @@
-import { describe, expect, it } from 'vitest';
-import { joinLines, parseLines, SEPARATORS, type Separator } from './transform';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SEPARATORS, transformInput } from './transform';
 
-const parseCases: Array<[input: string, expected: string[]]> = [
-  ['apple\nbanana\ncherry', ['apple', 'banana', 'cherry']],
-  ['  a  \n\n  b\t\n', ['a', 'b']],
-  ['   \n\t\n', []],
-  ['a\r\nb\r\n', ['a', 'b']],
-  ['a|b\nc', ['a|b', 'c']],
-  ['a\na\nb', ['a', 'a', 'b']],
-  ['', []],
-];
-
-describe('parseLines', () => {
-  it.each(parseCases)('parses %j', (input, expected) => {
-    expect(parseLines(input)).toEqual(expected);
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
   });
+}
 
-  it('trims only leading and trailing whitespace, keeping inner spaces', () => {
-    expect(parseLines('\t  hello world  \n')).toEqual(['hello world']);
-  });
-
-  it('ignores whitespace-only lines', () => {
-    expect(parseLines('a\n \n\t\n   \nb')).toEqual(['a', 'b']);
-  });
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
-const joinCases: Array<[lines: string[], separator: Separator, expected: string]> = [
-  [['apple', 'banana', 'cherry'], '|', 'apple|banana|cherry'],
-  [['apple', 'banana', 'cherry'], ',', 'apple,banana,cherry'],
-  [['a', 'b'], '|', 'a|b'],
-  [['a', 'b'], ',', 'a,b'],
-  [[], '|', ''],
-  [[], ',', ''],
-];
+describe('transformInput', () => {
+  it('posts input and separator to the backend and returns the result', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ lines: ['apple', 'banana'], count: 2, output: 'apple|banana' }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
 
-describe('joinLines', () => {
-  it.each(joinCases)('joins %j with %j', (lines, separator, expected) => {
-    expect(joinLines(lines, separator)).toBe(expected);
+    const result = await transformInput('  apple \n\nbanana\n', '|');
+
+    expect(result).toEqual({ lines: ['apple', 'banana'], count: 2, output: 'apple|banana' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/transform');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ 'content-type': 'application/json' });
+    expect(init.body).toBe(JSON.stringify({ input: '  apple \n\nbanana\n', separator: '|' }));
   });
 
-  it('does not escape separators embedded in values', () => {
-    expect(joinLines(['a|b', 'c'], '|')).toBe('a|b|c');
-    expect(joinLines(['a,b', 'c'], ',')).toBe('a,b,c');
+  it('forwards the abort signal', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ lines: [], count: 0, output: '' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController();
+
+    await transformInput('', ',', controller.signal);
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.signal).toBe(controller.signal);
   });
-});
 
-const pipelineCases: Array<[input: string, separator: Separator, expected: string]> = [
-  ['apple\nbanana\ncherry', '|', 'apple|banana|cherry'],
-  ['  a  \n\n  b\t\n', '|', 'a|b'],
-  ['   \n\t\n', '|', ''],
-  ['a\r\nb\r\n', '|', 'a|b'],
-  ['a|b\nc', '|', 'a|b|c'],
-  ['a\na\nb', '|', 'a|a|b'],
-  ['', '|', ''],
-  ['one\ntwo', ',', 'one,two'],
-];
+  it('throws when the backend rejects the request', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: 'bad request' }, 400)),
+    );
 
-describe('parse + join pipeline', () => {
-  it.each(pipelineCases)('transforms %j with %j', (input, separator, expected) => {
-    expect(joinLines(parseLines(input), separator)).toBe(expected);
+    await expect(transformInput('a\nb', '|')).rejects.toThrow('status 400');
+  });
+
+  it.each([
+    ['missing output', { lines: ['a'], count: 1 }],
+    ['wrong count', { lines: ['a', 'b'], count: 1, output: 'a' }],
+    ['non-string line', { lines: ['a', 2], count: 2, output: 'a' }],
+    ['non-integer count', { lines: [], count: 0.5, output: '' }],
+    ['non-object', 'not json'],
+  ])('throws on malformed response (%s)', async (_label, body) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(body)),
+    );
+
+    await expect(transformInput('a', '|')).rejects.toThrow('malformed');
   });
 
   it('exposes only pipe and comma separators', () => {

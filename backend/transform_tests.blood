@@ -1,0 +1,59 @@
+namespace linelet
+
+test "parse_lines matches the frontend contract" {
+    let cases: Vec<(str, Vec<str>)> = [
+        ("apple\nbanana\ncherry", ["apple", "banana", "cherry"]),
+        ("  a  \n\n  b\t\n", ["a", "b"]),
+        ("   \n\t\n", []),
+        ("a\r\nb\r\n", ["a", "b"]),
+        ("a|b\nc", ["a|b", "c"]),
+        ("a\na\nb", ["a", "a", "b"]),
+        ("", []),
+        ("\t  hello world  \n", ["hello world"]),
+    ]
+    for (input, want) in cases {
+        assert parse_lines(input) == want
+    }
+}
+
+test "join_lines joins without escaping" {
+    assert join_lines(["apple", "banana", "cherry"], "|") == "apple|banana|cherry"
+    assert join_lines(["apple", "banana", "cherry"], ",") == "apple,banana,cherry"
+    assert join_lines([], "|") == ""
+    assert join_lines(["a|b", "c"], "|") == "a|b|c"
+    assert join_lines(["a,b", "c"], ",") == "a,b,c"
+}
+
+test "transform parses, counts, and joins" {
+    let result = transform("  a  \n\n  b\t\n", "|")?
+    assert result.lines == ["a", "b"]
+    assert result.count == 2u64
+    assert result.output == "a|b"
+
+    let comma = transform("one\r\ntwo", ",")?
+    assert comma.count == 2u64
+    assert comma.output == "one,two"
+
+    let empty = transform("   \n\t\n", ",")?
+    assert empty.lines.len() == 0u64
+    assert empty.count == 0u64
+    assert empty.output == ""
+}
+
+test "transform rejects unsupported separators" {
+    let rejected = try {
+        let _ = transform("a\nb", ";")?
+        false
+    } catch {
+        TransformError.InvalidSeparator => true,
+    }
+    assert rejected
+}
+
+test "TransformRequest decodes defaults and TransformResult encodes JSON" {
+    let req = std.json.decode<TransformRequest>(r#"{"input":"a\nb"}"#)?
+    assert req.separator == "|"
+
+    let result = transform(req.input, ",")?
+    assert std.json.encode(result) == r#"{"lines":["a","b"],"count":2,"output":"a,b"}"#
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { joinLines, parseLines, SEPARATORS, type Separator } from './lib/transform';
+  import { SEPARATORS, transformInput, type Separator } from './lib/transform';
 
   type CopyFeedback = 'idle' | 'copied' | 'failed';
 
@@ -11,14 +11,16 @@
 
   let input = $state('');
   let separator = $state<Separator>('|');
+  let count = $state(0);
+  let output = $state('');
+  let unavailable = $state(false);
   let feedback = $state<CopyFeedback>('idle');
   let inputEl: HTMLTextAreaElement | undefined;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const lines = $derived(parseLines(input));
-  const output = $derived(joinLines(lines, separator));
-  const count = $derived(lines.length);
-  const countLabel = $derived(`${count} ${count === 1 ? 'line' : 'lines'}`);
+  const countLabel = $derived(
+    unavailable ? 'Unavailable' : `${count} ${count === 1 ? 'line' : 'lines'}`,
+  );
   const copyLabel = $derived(
     feedback === 'copied' ? 'Copied!' : feedback === 'failed' ? 'Copy failed' : 'Copy',
   );
@@ -32,6 +34,34 @@
 
   onMount(() => inputEl?.focus());
   onDestroy(() => clearTimeout(feedbackTimer));
+
+  // Ask the Blood backend for the transformed output whenever input or separator changes.
+  // Cleanup aborts the in-flight request so stale responses never overwrite newer state.
+  $effect(() => {
+    const currentInput = input;
+    const currentSeparator = separator;
+    const controller = new AbortController();
+    let active = true;
+
+    transformInput(currentInput, currentSeparator, controller.signal)
+      .then((result) => {
+        if (!active) return;
+        count = result.count;
+        output = result.output;
+        unavailable = false;
+      })
+      .catch((error: unknown) => {
+        if (!active || (error instanceof DOMException && error.name === 'AbortError')) return;
+        count = 0;
+        output = '';
+        unavailable = true;
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  });
 
   // Reset feedback whenever the copyable output changes.
   $effect(() => {

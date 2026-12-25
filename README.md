@@ -1,6 +1,13 @@
 # Linelet
 
-A fast, keyboard-first, client-side web utility that converts a newline-separated list into a single-line string delimited by `|` or `,`. Everything runs locally in the browser; there is no backend.
+A fast, keyboard-first utility that converts a newline-separated list into a single-line string delimited by `|` or `,`. It ships as a native macOS app for Apple Silicon with a Svelte frontend and a [Blood](https://github.com/anomalyco/blood) backend.
+
+## Architecture
+
+- **Frontend** (`src/`): Svelte 5 SPA. Sends input and separator to the backend and handles UI state and clipboard copy.
+- **Backend** (`backend/`): Blood package. Serves the built frontend from `dist/`, exposes `/api/transform` and `/api/health` on `127.0.0.1`, and opens a native window through WKWebView.
+
+All processing stays local to the machine: the backend listens on the loopback interface only. The app targets macOS 15+ on Apple Silicon (arm64).
 
 ## Behavior
 
@@ -8,34 +15,70 @@ A fast, keyboard-first, client-side web utility that converts a newline-separate
 - Each line is trimmed (leading/trailing whitespace removed); empty and whitespace-only lines are ignored; order and duplicates are preserved.
 - Handles both Unix (`\n`) and Windows (`\r\n`) line endings.
 - Toggle the separator between **Pipe `|`** (default) and **Comma `,`**.
-- The badge shows the count of valid (non-empty) lines.
+- The badge shows the count of valid (non-empty) lines, or `Unavailable` if the backend cannot be reached.
 - **Copy** copies the output to the clipboard (disabled when the output is empty) and shows "Copied!" for 2 seconds. A failed clipboard write shows "Copy failed".
-- `Cmd + Enter` (macOS) or `Ctrl + Enter` (Windows/Linux) copies the output from anywhere on the page. With empty output it does nothing (and never inserts a newline).
+- `Cmd + Enter` copies the output from anywhere in the window. With empty output it does nothing (and never inserts a newline).
 - **Clear** empties the input and output and refocuses the input. The selected separator is kept.
 
 Values are joined as-is: separator characters inside a line are not escaped or quoted.
 
-The clipboard API requires a secure context — `http://localhost` or HTTPS.
+The clipboard API requires a secure context; `http://127.0.0.1` qualifies.
+
+## API
+
+`POST /api/transform` accepts JSON `{ "input": string, "separator": "|" | "," }` and returns `{ "lines": string[], "count": number, "output": string }`.
+
+- Unsupported separator: `400` with `{ "error": "..." }`.
+- Invalid JSON or wrong field types: `422` with an `application/problem+json` body.
+- Requests larger than 16 MiB are rejected with `413`.
+- `GET /api/health` returns `{ "ok": true }`.
 
 ## Development
 
-Requires Node.js 20.19+ (or 22.12+ / 24+) and pnpm 12+.
+Prerequisites:
+
+- macOS 15+ on Apple Silicon
+- Xcode Command Line Tools 16.3 or newer (Clang)
+- Node.js 20.19+ (or 22.12+ / 24+), pnpm 12+
+- Blood v0.0.23+ (`curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh`, then add `$HOME/.blood/bin` to `PATH`)
 
 ```sh
-pnpm install   # install dependencies
-pnpm dev       # start dev server
-pnpm test      # run transform unit tests (Vitest)
+pnpm install   # install frontend dependencies
+pnpm dev       # Vite dev server at http://localhost:5173 (proxies /api to :8080)
+pnpm backend   # build dist/ and run the Blood backend on http://127.0.0.1:8080 without a window
+pnpm test      # run frontend API-client tests (Vitest)
 pnpm check     # type-check Svelte + TypeScript (svelte-check)
-pnpm build     # production build to dist/
-pnpm preview   # serve the production build locally
+pnpm build     # production frontend build to dist/
+(cd backend && blood check && blood test)   # backend type-check and transform tests
 ```
+
+Set `LINELET_PORT` in both terminals to use another backend port (for example `LINELET_PORT=18080 pnpm backend`), or set `LINELET_BACKEND_URL` for the Vite proxy target.
+
+For a single-process desktop run during development:
+
+```sh
+LINELET_DIST=dist backend/build/linelet   # after (cd backend && blood build -o build/linelet)
+```
+
+Backend flags: `--no-window` serves HTTP only until interrupted; `--port N` picks a fixed port. Environment overrides: `LINELET_PORT`, `LINELET_DIST`.
+
+## Building the app
+
+```sh
+pnpm app:build
+```
+
+This builds the frontend, compiles the Blood backend with the WKWebView native shell, and produces:
+
+- `release/Linelet.app` — ad-hoc signed app bundle (`Contents/MacOS/linelet` + `Contents/Resources/dist`)
+- `release/Linelet-macos-arm64.zip` — distributable archive
+
+The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). CI builds the same artifact on GitHub's `macos-15` arm64 runner via `.github/workflows/build-apps.yml`.
 
 ## Deployment
 
-The build output in `dist/` is fully static — host it on any static file host (GitHub Pages, Netlify, Cloudflare Pages, S3, …).
-
-The app is assumed to be served from the domain root. To serve it under a subpath (e.g. `https://example.com/linelet/`), set `base: './'` in `vite.config.ts` and rebuild.
+Ship `release/Linelet-macos-arm64.zip`. For web development only, `pnpm build` produces `dist/`, but the app requires the Blood API at `/api/transform`; static files alone are not functional.
 
 ## Stack
 
-Svelte 5 (runes) · Vite · TypeScript · Tailwind CSS v4 · Vitest
+Svelte 5 (runes) · Vite · TypeScript · Tailwind CSS v4 · Vitest · Blood (HTTP server, JSON, WKWebView FFI)

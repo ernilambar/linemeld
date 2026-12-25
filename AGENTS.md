@@ -2,11 +2,11 @@
 
 ## Overview
 
-Linelet is a client-side SPA that converts newline-separated lists into a single-line string delimited by `|` or `,`. Stack: Svelte 5 (runes), Vite, TypeScript (strict), Tailwind CSS v4, Vitest. No backend; all processing stays in the browser.
+Linelet converts a newline-separated list into a single-line string delimited by `|` or `,`. It is a native macOS app for Apple Silicon (macOS 15+): a Svelte 5 SPA frontend served by a Blood backend that also opens a native WKWebView window. All processing stays local; the backend binds `127.0.0.1` only.
 
 ## Setup
 
-Requires Node.js 20.19+ (or 22.12+ / 24+) and pnpm 12+. No environment variables or other configuration are needed.
+Requires macOS 15+ on Apple Silicon, Xcode Command Line Tools 16.3+, Node.js 20.19+ (or 22.12+ / 24+), pnpm 12+, and the Blood toolchain (`$HOME/.blood/bin/blood`).
 
 ```sh
 pnpm install
@@ -14,27 +14,31 @@ pnpm install
 
 ## Commands
 
-All commands run from the repository root.
+All frontend commands run from the repository root; backend commands run from `backend/`.
 
 ```sh
-pnpm dev      # start Vite dev server (http://localhost:5173)
-pnpm build    # production build to dist/
-pnpm test     # Vitest unit tests
-pnpm check    # svelte-check typecheck (Svelte + TypeScript)
-pnpm preview  # serve the production build locally
+pnpm dev       # Vite dev server at http://localhost:5173 (proxies /api to :8080)
+pnpm backend   # build dist/ and run the Blood backend on http://127.0.0.1:8080 (--no-window)
+pnpm test      # Vitest frontend tests
+pnpm check     # svelte-check typecheck (Svelte + TypeScript)
+pnpm build     # production frontend build to dist/
+pnpm app:build # package release/Linelet.app and release/Linelet-macos-arm64.zip
+(cd backend && blood check)   # Blood type-check
+(cd backend && blood test)    # Blood transform tests
 ```
 
-Lint and format are not configured in this repository: `pnpm check` is the static check, and formatting follows the existing style (2-space indent, single quotes, semicolons).
-
-The clipboard API requires a secure context (`http://localhost` or HTTPS).
+The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 
 ## Conventions
 
-- Keep parsing/joining pure in `src/lib/transform.ts` (`parseLines`, `joinLines`, `Separator`): no DOM, Svelte, or state code there. Update `src/lib/transform.test.ts` whenever transform behavior changes.
+- Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `join_lines`, `transform`, `Separator` validation): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
+- `src/lib/transform.ts` is a thin API client for `POST /api/transform`; its tests mock `fetch`. Never duplicate parse/join logic in the frontend.
+- HTTP routing and static hosting live in `backend/app.blood` (`ApiApp`: `/api/transform`, `/api/health`, SPA fallback to `index.html`). Entry/wiring lives in `backend/main.blood`.
+- Native window FFI lives in `backend/native.blood` and `backend/native/webview_mac.m` (Objective-C WKWebView host), with the C ABI in `backend/native/linelet_native.h`.
 - Use Svelte 5 runes only (`$state`, `$derived`, `$effect`). No Svelte stores or legacy `$:` reactivity; UI and interaction logic live in `src/App.svelte`.
-- Single source of truth: derive `lines` from `input` once, then derive both the line count and `output` from it. Never parse the input twice.
 - Tailwind CSS v4 via `@tailwindcss/vite`, imported in `src/app.css` with `@import "tailwindcss";`. There is no `tailwind.config.js`; the UI is dark-first (`color-scheme: dark`, zinc palette).
-- Client-only static SPA: no runtime dependencies beyond bundled Svelte, no backend calls, no network requests. Joining does not escape separator characters inside values — do not add escaping unless requirements change.
+- Joining does not escape separator characters inside values — do not add escaping unless requirements change.
+- Desktop target is macOS 15+ on Apple Silicon (arm64) only. Build outputs go to `release/` (gitignored).
 
 ## Quality gate
 
@@ -44,4 +48,7 @@ Before declaring a task complete, run this exact sequence from the repository ro
 pnpm test
 pnpm check
 pnpm build
+(cd backend && blood check && blood test)
 ```
+
+For packaging, native-shell, or manifest changes, also run `pnpm app:build`.

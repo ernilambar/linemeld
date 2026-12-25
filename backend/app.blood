@@ -1,0 +1,82 @@
+namespace linelet
+
+@derive(std.Json)
+priv struct ApiError {
+    error: str
+}
+
+@derive(std.Json)
+priv struct Health {
+    ok: bool
+}
+
+/// Loopback HTTP app: transform API plus static hosting for the Svelte build.
+layer ApiApp(move dist_root: str): http.App needs { std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/api/health", 2u32)?
+        b.add(.Post, "/api/transform", 1u32)?
+        b.add(.Get, "/*path", 0u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) {
+            return answer
+        }
+        match req.route_id() {
+            1u32 => api_transform(req),
+            2u32 => http.Response.json(200u16, Health { ok: true }),
+            _ => serve_static(dist_root, req),
+        }
+    }
+}
+
+priv fn api_transform(req: http.Request) -> http.Response {
+    let decoded: Result<TransformRequest, http.Answered> = try {
+        Result.Ok(req.json<TransformRequest>()?)
+    } catch {
+        err => Result.Err(err),
+    }
+    let payload: TransformRequest = match move decoded {
+        .Ok(value) => value,
+        .Err(err) => return err.answer,
+    }
+    let separator: str = payload.separator
+    if !is_valid_separator(separator) {
+        return http.Response.json(400u16, ApiError { error: "separator must be \"|\" or \",\"" })
+    }
+    let result: Option<TransformResult> = try {
+        Option.Some(transform(payload.input, separator)?)
+    } catch {
+        TransformError.InvalidSeparator => Option.None,
+    }
+    let body: TransformResult = result ?? TransformResult { lines: [], count: 0u64, output: "" }
+    http.Response.json(200u16, body)
+}
+
+priv fn serve_static(dist_root: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
+    let decoded: Option<str> = try {
+        Option.Some(std.text.from_utf8_slice(req.path())?)
+    } catch {
+        _ => Option.None,
+    }
+    let path: str = match decoded {
+        .Some(value) => value,
+        .None => return http.Response.status(400u16),
+    }
+    if path == "/api" || path.starts_with("/api/") {
+        return http.Response.json(404u16, ApiError { error: "not found" })
+    }
+
+    let cache: str = if path.starts_with("/assets/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    }
+    let root: std.path.OsPath = std.path.OsPath.from_str(dist_root)
+    let file = http.serve_file(root, path, req, http.FileOptions { cache_control: .Some(cache) })
+    if file.status == 404u16 && !path.contains(".") {
+        let index_root: std.path.OsPath = std.path.OsPath.from_str(dist_root)
+        return http.serve_file(index_root, "/index.html", req, http.FileOptions { cache_control: .Some("no-cache") })
+    }
+    file
+}

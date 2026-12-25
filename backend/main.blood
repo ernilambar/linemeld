@@ -1,0 +1,203 @@
+namespace linelet
+
+const TITLE: str = "Linelet"
+const WINDOW_WIDTH: i32 = 1040i32
+const WINDOW_HEIGHT: i32 = 760i32
+const TICK_MS: u64 = 25u64
+const DRAIN_MS: u64 = 500u64
+const MAX_BODY_BYTES: u64 = 16_777_216u64
+
+priv struct Prepared {
+    dist_root: str
+    port: u16
+    no_window: bool
+    exit_code: u8
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, Native } {
+        let prepared: Result<Prepared, std.sys.IoError> = try {
+            Result.Ok(prepare()?)
+        } catch {
+            err => Result.Err(err),
+        }
+        let prep: Prepared = match move prepared {
+            .Ok(value) => value,
+            .Err(err) => {
+                report_io("linelet: startup failed", err)
+                return 1u8
+            },
+        }
+        if prep.exit_code != 0u8 {
+            return prep.exit_code
+        }
+        provide { ApiApp(prep.dist_root.clone()) } {
+            let served: Result<u8, std.sys.IoError> = try {
+                Result.Ok(serve(prep)?)
+            } catch {
+                std.sys.IoError { kind, path } => Result.Err(std.sys.io(kind, path)),
+                _ => Result.Err(std.sys.io(std.sys.IoKind.Other { code: 1i32 }, "route conflict")),
+            }
+            match move served {
+                .Ok(code) => code,
+                .Err(err) => {
+                    report_io("linelet: server failed", err)
+                    1u8
+                },
+            }
+        }
+    }
+}
+
+priv fn prepare() -> Prepared needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Native } fails { std.sys.IoError } {
+    let args: Vec<str> = std.os.args()
+    let port: u16 = 0u16
+    let port_set: bool = false
+    let no_window: bool = false
+    let i: u64 = 0u64
+    while i < args.len() {
+        let arg: str = args[i]
+        if arg == "--no-window" {
+            no_window = true
+        } else if arg == "--port" {
+            if i + 1u64 >= args.len() {
+                report("linelet: --port requires a number")
+                return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 2u8 }
+            }
+            i += 1u64
+            match parse_port(args[i]) {
+                .Some(value) => {
+                    port = value
+                    port_set = true
+                },
+                .None => {
+                    report("linelet: invalid port: ${args[i]}")
+                    return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 2u8 }
+                },
+            }
+        }
+        i += 1u64
+    }
+    if !port_set {
+        if std.sys.Env.var_non_empty("LINELET_PORT") is .Some(raw) {
+            match parse_port(raw) {
+                .Some(value) => port = value,
+                .None => {
+                    report("linelet: invalid LINELET_PORT: ${raw}")
+                    return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 2u8 }
+                },
+            }
+        }
+    }
+
+    let dist_root: str = match std.sys.Env.var_non_empty("LINELET_DIST") {
+        .Some(value) => value,
+        .None => resource_dir() ?? "dist",
+    }
+    let has_dist: bool = try {
+        std.sys.Fs.exists(dist_root)?
+    } catch {
+        _ => false,
+    }
+    if !has_dist {
+        report("linelet: static assets not found at ${dist_root}")
+        return Prepared { dist_root: "", port: port, no_window: no_window, exit_code: 1u8 }
+    }
+
+    Prepared { dist_root, port, no_window, exit_code: 0u8 }
+}
+
+priv fn serve(prep: Prepared) -> u8
+    needs { http.App, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.sys.Stdio, std.tasks.Tasks, Native }
+    fails { std.sys.IoError, http.RouteConflict } {
+    let listener: std.os.Fd = http.listen(prep.port)?
+    defer std.sys.Net.close_quiet(move listener)
+    let bound_port: u16 = std.sys.Net.local_port(listener)?
+    let url: str = "http://127.0.0.1:${bound_port}/"
+
+    if prep.no_window {
+        report("linelet: serving ${url}")
+        let signals = std.sys.Signals.open([std.sys.Signal.Int, std.sys.Signal.Term])?
+        defer { std.sys.Signals.close(move signals) ?? () }
+        http.serve_on_signals(
+            listener,
+            signals,
+            http.ServeOptions {
+                config: http.Config { max_body: MAX_BODY_BYTES }
+                drain_ms: DRAIN_MS
+            },
+            |_ms: u64| -> http.TickAction { http.TickAction.Continue },
+        )?
+        return 0u8
+    }
+
+    let stop: std.sync.Atomic<bool> = std.sync.Atomic.new<bool>(false)
+    let window_rc: i32 = scope {
+        let server: std.tasks.Task<(), std.sys.IoError> = fork {
+            serve_until(listener, stop)?
+        }
+        let url_bytes: [u8] = url
+        let title_bytes: [u8] = TITLE
+        let rc: i32 = Native.webview_open(url_bytes, title_bytes, WINDOW_WIDTH, WINDOW_HEIGHT)
+        std.sync.Atomic.store(stop, true, std.sync.Ordering.Release)
+        let served: Result<(), std.sys.IoError> = std.tasks.Task.join<(), std.sys.IoError>(move server)
+        match move served {
+            .Ok(()) => (),
+            .Err(err) => report_io("linelet: server stopped with an error", err),
+        }
+        rc
+    }
+    if window_rc != 0i32 {
+        report("linelet: failed to open window (code ${window_rc})")
+        return 1u8
+    }
+    0u8
+}
+
+priv fn serve_until(listener: std.os.Fd, stop: std.sync.Atomic<bool>) -> ()
+    needs { http.App, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let outcome: Result<(), std.sys.IoError> = try {
+        http.serve_on(
+            listener,
+            http.ServeOptions {
+                config: http.Config { max_body: MAX_BODY_BYTES }
+                tick_ms: .Some(TICK_MS)
+                drain_ms: DRAIN_MS
+            },
+            |_ms: u64| -> http.TickAction {
+                if std.sync.Atomic.load(stop, std.sync.Ordering.Acquire) {
+                    http.TickAction.Stop
+                } else {
+                    http.TickAction.Continue
+                }
+            },
+        )?
+        Result.Ok(())
+    } catch {
+        std.sys.IoError { kind, path } => Result.Err(std.sys.io(kind, path)),
+        _ => Result.Err(std.sys.io(std.sys.IoKind.Other { code: 1i32 }, "route conflict")),
+    }
+    outcome?
+}
+
+priv fn parse_port(raw: str) -> Option<u16> {
+    let parsed: Option<u64> = try {
+        Option.Some(std.num.parse_u64(raw)?)
+    } catch {
+        _ => Option.None,
+    }
+    match parsed {
+        .Some(value) => if value <= 65535u64 { Option.Some(value.to_u16()) } else { Option.None },
+        .None => Option.None,
+    }
+}
+
+priv fn report(message: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(message)
+}
+
+priv fn report_io(prefix: str, err: std.sys.IoError) needs { std.sys.Stdio } {
+    match err {
+        std.sys.IoError { kind, path } => report("${prefix} (${std.sys.IoKind.message(kind)}) at ${path}"),
+    }
+}

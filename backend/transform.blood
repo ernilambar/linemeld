@@ -1,0 +1,57 @@
+namespace linelet
+
+/// Request body for `POST /api/transform`.
+@derive(std.Json, std.Eq)
+pub struct TransformRequest {
+    pub input: str = ""
+    pub separator: str = "|"
+}
+
+/// Response body for `POST /api/transform`.
+@derive(std.Json, std.Eq)
+pub struct TransformResult {
+    pub lines: Vec<str>
+    pub count: u64
+    pub output: str
+}
+
+/// Failure returned by [[transform]] for an unsupported separator.
+@derive(std.Eq, std.Show)
+pub enum TransformError {
+    InvalidSeparator,
+}
+
+/// Split input into trimmed, non-empty lines, preserving order.
+/// Splitting on `\n` and trimming handles both Unix (`\n`) and Windows (`\r\n`) endings.
+pub fn parse_lines(input: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    for raw in input.split("\n") {
+        let line: str = raw.trim()
+        if line.len() > 0u64 {
+            lines.push(line)
+        }
+    }
+    lines
+}
+
+/// Join parsed lines with `separator`, without escaping embedded separator characters.
+pub fn join_lines(lines: Vec<str>, separator: str) -> str {
+    std.text.join(lines, separator)
+}
+
+/// Whether `separator` is one of the two supported output separators.
+pub fn is_valid_separator(separator: str) -> bool {
+    separator == "|" || separator == ","
+}
+
+/// Parse and join `input` in one pass. Fails [[TransformError.InvalidSeparator]]
+/// for an unsupported separator.
+pub fn transform(input: str, separator: str) -> TransformResult fails { TransformError } {
+    if !is_valid_separator(separator) {
+        fail TransformError.InvalidSeparator
+    }
+    let lines: Vec<str> = parse_lines(input)
+    let count: u64 = lines.len()
+    let output: str = join_lines(lines, separator)
+    TransformResult { lines, count, output }
+}
