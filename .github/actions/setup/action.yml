@@ -1,0 +1,39 @@
+name: Setup toolchain
+description: Install pnpm, Node.js, frontend dependencies, and optionally Blood
+
+inputs:
+  blood:
+    description: Install Blood and fetch backend dependencies
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        version: 12.30.1
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: pnpm
+
+    - name: Install frontend dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Install Blood
+      if: ${{ inputs.blood == 'true' }}
+      shell: bash
+      run: |
+        curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/f3fc22cb0beab5bef698feaf274a7d472deb61af/tools/install/install.sh -o "$RUNNER_TEMP/blood-install.sh"
+        sh "$RUNNER_TEMP/blood-install.sh" --version 0.0.23
+        echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+    - name: Fetch backend dependencies
+      if: ${{ inputs.blood == 'true' }}
+      shell: bash
+      run: |
+        cd backend
+        "$HOME/.blood/bin/blood" pkg fetch

@@ -3,29 +3,15 @@ name: Check
 on:
   push:
     branches: [main]
-    paths: &paths
-      - "src/**"
-      - "assets/**"
-      - "backend/**"
-      - "packaging/**"
-      - "scripts/**"
-      - "index.html"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "svelte.config.js"
-      - "tsconfig.json"
-      - "vite.config.ts"
-      - ".github/workflows/check.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: *paths
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   frontend:
@@ -33,53 +19,65 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      relevant: ${{ steps.changes.outputs.relevant }}
     steps:
       - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
         with:
-          version: 12.30.1
+          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
+      - name: Detect relevant changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            RANGE="$PR_BASE...$PR_HEAD"
+          else
+            RANGE="$PUSH_BASE..$HEAD_SHA"
+          fi
+          relevant=true
+          if [ -n "$PR_BASE" ] || [ -n "$PUSH_BASE" ]; then
+            if files=$(git diff --name-only "$RANGE" 2>/dev/null); then
+              if ! grep -Eq '^(src/|assets/|backend/|packaging/|scripts/|\.github/actions/)|^(index\.html|package\.json|pnpm-lock\.yaml|svelte\.config\.js|tsconfig\.json|vite\.config\.ts|\.github/workflows/check\.yml)$' <<< "$files"; then
+                relevant=false
+              fi
+            fi
+          fi
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
 
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
+        if: ${{ steps.changes.outputs.relevant == 'true' }}
 
       - run: pnpm test
+        if: ${{ steps.changes.outputs.relevant == 'true' }}
+
       - run: pnpm check
+        if: ${{ steps.changes.outputs.relevant == 'true' }}
 
   app:
     name: backend and app
-    # Skip the expensive macOS job when fast checks already failed.
     needs: frontend
+    if: ${{ github.event_name == 'push' && needs.frontend.outputs.relevant == 'true' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
         with:
-          version: 12.30.1
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-
-      - name: Install Blood
-        run: |
-          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh -o "$RUNNER_TEMP/blood-install.sh"
-          sh "$RUNNER_TEMP/blood-install.sh" --version 0.0.23
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+          blood: "true"
 
       - name: Run backend checks
         run: |
           cd backend
-          blood pkg fetch
           blood check
           blood test
 
