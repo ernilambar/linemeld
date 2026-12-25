@@ -272,7 +272,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<main class="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
+<main class="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
   <section class="grid flex-1 grid-cols-1 gap-4" aria-label="Workspace">
     <div class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-2">
