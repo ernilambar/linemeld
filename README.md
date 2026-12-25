@@ -4,31 +4,32 @@ A fast, keyboard-first utility that converts a newline-separated list into a sin
 
 All processing stays local to your machine. Nothing is sent over the network.
 
-## Requirements
+[![Latest release](https://img.shields.io/github/v/release/ernilambar/linelet?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/linelet/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/ernilambar/linelet/check.yml?branch=main&style=flat&logo=github&label=CI)](https://github.com/ernilambar/linelet/actions/workflows/check.yml)
+![macOS 15 or later, Apple Silicon](https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple)
+[![License](https://img.shields.io/github/license/ernilambar/linelet?style=flat&label=License&color=007ec6)](LICENSE)
 
-- macOS 15 or later on Apple Silicon (arm64)
+## Features
 
-## Behavior
+- Convert a newline-separated list into a single-line string delimited by `|` or `,`
+- Live output preview with a count of valid lines
+- Copy the result with one click or `Cmd + Enter`
+- Handles Unix and Windows line endings; trims lines and ignores empty ones while preserving order and duplicates
+- Remembers input, appearance, and window state between launches
+- Light, dark, and system appearance modes
+- Runs entirely locally with no network requests
 
-- Paste or type one value per line into the input box. The output preview updates live.
-- Each line is trimmed (leading/trailing whitespace removed, matching JavaScript `String.prototype.trim`); empty and whitespace-only lines are ignored; order and duplicates are preserved.
-- Handles both Unix (`\n`) and Windows (`\r\n`) line endings.
-- Toggle the separator between **Pipe `|`** (default) and **Comma `,`**.
-- The badge shows the count of valid (non-empty) lines, or `Unavailable` if the backend cannot be reached.
-- **Copy** copies the output to the clipboard (disabled when the output is empty) and shows "Copied!" for 2 seconds. A failed clipboard write shows "Copy failed".
-- `Cmd + Enter` copies the output from anywhere in the window. With empty output it does nothing (and never inserts a newline).
-- **Clear** empties the input and output and refocuses the input. The selected separator is kept.
-- **About Linelet** in the native app menu opens the standard macOS About panel. Links to external sites open in the default browser.
-- **Settings** (or `Cmd + ,`, or **Settings…** in the native app menu) opens the settings panel. Appearance can be **System** (follows macOS, the default), **Light**, or **Dark**; the choice applies immediately.
+## Usage
 
-Values are joined as-is: separator characters inside a line are not escaped or quoted.
+1. Paste or type one value per line into the input box.
+2. Choose **Pipe `|`** (default) or **Comma `,`** as the separator.
+3. Check the live output preview and valid line count.
+4. Click **Copy** or press `Cmd + Enter` to copy the output.
+5. Click **Clear** to reset the input and output.
+6. Open **Settings** with `Cmd + ,` to choose **System**, **Light**, or **Dark** appearance.
 
-Your input is saved locally as you type and restored the next time the app opens. The appearance setting and the window's size, position, and maximized state are also remembered between launches. These are stored in `~/Library/Application Support/Linelet/` (`input.txt`, `settings.json`, `window.json`). A saved window frame that is no longer on any connected display is centered on the main screen.
-
-The clipboard API requires a secure context; `http://127.0.0.1` qualifies.
+Values are joined as-is; separator characters inside a line are not escaped or quoted. Your input, appearance choice, and window state are restored the next time the app opens.
 
 ## License
 
 MIT © [Nilambar Sharma](https://nilambar.net/).
-
-For development setup, architecture, API reference, and release details, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
