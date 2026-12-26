@@ -1,6 +1,6 @@
 {
   "name": "linemeld",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Convert newline lists to a single delimited line.",
   "homepage": "https://github.com/ernilambar/linemeld",

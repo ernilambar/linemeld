@@ -1,10 +1,9 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.2 - 2026-12-26
 - Added: New line separator to output one item per line
 - Added: Split mode to turn delimited text back into lines
-- Changed: Copy button uses the accent color and stays in place when the toolbar wraps
-- Changed: Removed the Clear button; use Edit > Clear Lines or Cmd + K
+- Changed: Accent-colored Copy button stays in place on toolbar wrap
 
 ## 0.1.1 - 2026-12-26
 - Added: Cmd + K shortcut for Clear Lines
