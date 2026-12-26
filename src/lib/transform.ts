@@ -1,9 +1,11 @@
 export type Quote = 'none' | 'single' | 'double';
+export type Sort = 'none' | 'asc' | 'desc' | 'reverse';
 
 export interface TransformOptions {
   separator: string;
   quote: Quote;
   dedupe: boolean;
+  sort: Sort;
 }
 
 /** Preset separators; any other string is also accepted. */
@@ -22,8 +24,19 @@ export const QUOTES: readonly { value: Quote; label: string }[] = [
   { value: 'double', label: 'Double "' },
 ];
 
+export const SORTS: readonly { value: Sort; label: string }[] = [
+  { value: 'none', label: 'Original' },
+  { value: 'asc', label: 'A → Z' },
+  { value: 'desc', label: 'Z → A' },
+  { value: 'reverse', label: 'Reversed' },
+];
+
 export function isQuote(value: unknown): value is Quote {
   return QUOTES.some((quote) => quote.value === value);
+}
+
+export function isSort(value: unknown): value is Sort {
+  return SORTS.some((sort) => sort.value === value);
 }
 
 export function isPresetSeparator(separator: string): boolean {
@@ -60,13 +73,13 @@ function isTransformResult(value: unknown): value is TransformResult {
  */
 export async function transformInput(
   input: string,
-  { separator, quote, dedupe }: TransformOptions,
+  { separator, quote, dedupe, sort }: TransformOptions,
   signal?: AbortSignal,
 ): Promise<TransformResult> {
   const response = await fetch('/api/transform', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ input, separator, quote, dedupe }),
+    body: JSON.stringify({ input, separator, quote, dedupe, sort }),
     signal,
   });
   if (!response.ok) {

@@ -7,6 +7,7 @@ pub struct AppState {
     pub separator: str = "|"
     pub quote: str = "none"
     pub dedupe: bool = true
+    pub sort: str = "none"
     /// Height share of the input pane, in percent.
     pub split: i32 = 50
 }
@@ -61,6 +62,7 @@ priv fn decode_state(raw: str) -> AppState {
             separator: state.separator,
             quote: if is_valid_quote(state.quote) { state.quote } else { "none" },
             dedupe: state.dedupe,
+            sort: if is_valid_sort(state.sort) { state.sort } else { "none" },
             split: if is_valid_split(state.split) { state.split } else { DEFAULT_SPLIT },
         },
         .None => AppState {},

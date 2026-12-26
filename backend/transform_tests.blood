@@ -41,16 +41,16 @@ test "join_lines joins without escaping" {
 }
 
 test "transform parses, counts, and joins" {
-    let result = transform("  a  \n\n  b\t\n", "|", "none", false)?
+    let result = transform("  a  \n\n  b\t\n", "|", "none", false, "none")?
     assert result.lines == ["a", "b"]
     assert result.count == 2u64
     assert result.output == "a|b"
 
-    let comma = transform("one\r\ntwo", ",", "none", false)?
+    let comma = transform("one\r\ntwo", ",", "none", false, "none")?
     assert comma.count == 2u64
     assert comma.output == "one,two"
 
-    let empty = transform("   \n\t\n", ",", "none", false)?
+    let empty = transform("   \n\t\n", ",", "none", false, "none")?
     assert empty.lines.len() == 0u64
     assert empty.count == 0u64
     assert empty.output == ""
@@ -58,10 +58,11 @@ test "transform parses, counts, and joins" {
 
 test "transform rejects unsupported quote styles" {
     let rejected = try {
-        let _ = transform("a\nb", ",", "backtick", false)?
+        let _ = transform("a\nb", ",", "backtick", false, "none")?
         false
     } catch {
         TransformError.InvalidQuote => true,
+        TransformError.InvalidSort => false,
     }
     assert rejected
 }
@@ -71,8 +72,9 @@ test "TransformRequest decodes defaults and TransformResult encodes JSON" {
     assert req.separator == "|"
     assert req.quote == "none"
     assert req.dedupe
+    assert req.sort == "none"
 
-    let result = transform(req.input, ",", "none", false)?
+    let result = transform(req.input, ",", "none", false, "none")?
     assert std.json.encode(result) == r#"{"lines":["a","b"],"count":2,"removed":0,"output":"a,b"}"#
 }
 
@@ -86,26 +88,55 @@ test "transform joins with any separator" {
         ("", "ab"),
     ]
     for (separator, want) in cases {
-        assert transform("a\nb", separator, "none", false)?.output == want
+        assert transform("a\nb", separator, "none", false, "none")?.output == want
     }
 }
 
 test "transform quotes each line and escapes embedded quotes" {
-    assert transform("a\nb", ", ", "single", false)?.output == "'a', 'b'"
-    assert transform("a\nb", ",", "double", false)?.output == r#""a","b""#
-    assert transform("O'Brien", ",", "single", false)?.output == "'O''Brien'"
-    assert transform(r#"say "hi""#, ",", "double", false)?.output == r#""say \"hi\"""#
-    assert transform(r#"C:\dir\"#, ",", "double", false)?.output == r#""C:\\dir\\""#
-    assert transform("", ",", "single", false)?.output == ""
+    assert transform("a\nb", ", ", "single", false, "none")?.output == "'a', 'b'"
+    assert transform("a\nb", ",", "double", false, "none")?.output == r#""a","b""#
+    assert transform("O'Brien", ",", "single", false, "none")?.output == "'O''Brien'"
+    assert transform(r#"say "hi""#, ",", "double", false, "none")?.output == r#""say \"hi\"""#
+    assert transform(r#"C:\dir\"#, ",", "double", false, "none")?.output == r#""C:\\dir\\""#
+    assert transform("", ",", "single", false, "none")?.output == ""
     // Reported lines stay unquoted.
-    assert transform("a", ",", "single", false)?.lines == ["a"]
+    assert transform("a", ",", "single", false, "none")?.lines == ["a"]
 }
 
 test "transform removes exact duplicates after trimming, keeping first occurrences" {
-    let result = transform("b\n a \nb\na\nA", ",", "none", true)?
+    let result = transform("b\n a \nb\na\nA", ",", "none", true, "none")?
     assert result.lines == ["b", "a", "A"]
     assert result.count == 3u64
     assert result.removed == 2u64
-    assert transform("a\na", ",", "none", false)?.removed == 0u64
+    assert transform("a\na", ",", "none", false, "none")?.removed == 0u64
     assert result.output == "b,a,A"
+}
+
+test "sort_lines orders lines" {
+    let lines: Vec<str> = ["banana", "Zebra", "apple", "Apple"]
+    assert sort_lines(lines, "none") == ["banana", "Zebra", "apple", "Apple"]
+    assert sort_lines(lines, "asc") == ["Apple", "apple", "banana", "Zebra"]
+    assert sort_lines(lines, "desc") == ["Zebra", "banana", "apple", "Apple"]
+    assert sort_lines(lines, "reverse") == ["Apple", "apple", "Zebra", "banana"]
+    assert sort_lines([], "asc") == []
+}
+
+test "transform dedupes before sorting and sorts before quoting" {
+    let result = transform("b\na\nb", ",", "single", true, "asc")?
+    assert result.lines == ["a", "b"]
+    assert result.removed == 1u64
+    assert result.output == "'a','b'"
+    // Reversal applies to the kept first occurrences.
+    assert transform("a\nb\na", ",", "none", true, "reverse")?.output == "b,a"
+}
+
+test "transform rejects unsupported sort orders" {
+    let rejected = try {
+        let _ = transform("a", ",", "none", false, "random")?
+        false
+    } catch {
+        TransformError.InvalidSort => true,
+        TransformError.InvalidQuote => false,
+    }
+    assert rejected
 }

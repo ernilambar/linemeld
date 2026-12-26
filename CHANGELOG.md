@@ -2,6 +2,8 @@
 
 ## X.X.X - YYYY-MM-DD
 - Added: Cmd + K shortcut for Clear Lines
+- Added: Sort option for A to Z, Z to A, and reversed order
+- Added: Drop a text file onto the window to replace the input
 
 ## 0.1.0 - 2026-12-26
 - Initial release

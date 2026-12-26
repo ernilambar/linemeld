@@ -1,6 +1,7 @@
 namespace app
 
 const QUOTE_ERROR: str = "quote must be \"none\", \"single\", or \"double\""
+const SORT_ERROR: str = "sort must be \"none\", \"asc\", \"desc\", or \"reverse\""
 
 @derive(std.Json)
 priv struct ApiError {
@@ -83,14 +84,15 @@ priv fn api_transform(req: http.Request) -> http.Response {
         .Ok(value) => value,
         .Err(err) => return err.answer,
     }
-    let result: Option<TransformResult> = try {
-        Option.Some(transform(payload.input, payload.separator, payload.quote, payload.dedupe)?)
+    let result: Result<TransformResult, str> = try {
+        Result.Ok(transform(payload.input, payload.separator, payload.quote, payload.dedupe, payload.sort)?)
     } catch {
-        TransformError.InvalidQuote => Option.None,
+        TransformError.InvalidQuote => Result.Err(QUOTE_ERROR),
+        TransformError.InvalidSort => Result.Err(SORT_ERROR),
     }
     match move result {
-        .Some(body) => http.Response.json(200u16, body),
-        .None => http.Response.json(400u16, ApiError { error: QUOTE_ERROR }),
+        .Ok(body) => http.Response.json(200u16, body),
+        .Err(error) => http.Response.json(400u16, ApiError { error }),
     }
 }
 
@@ -166,6 +168,9 @@ priv fn api_save_state(data_dir: str, req: http.Request) -> http.Response needs 
     }
     if !is_valid_quote(payload.quote) {
         return http.Response.json(400u16, ApiError { error: QUOTE_ERROR })
+    }
+    if !is_valid_sort(payload.sort) {
+        return http.Response.json(400u16, ApiError { error: SORT_ERROR })
     }
     if !is_valid_split(payload.split) {
         return http.Response.json(400u16, ApiError { error: "split must be between 20 and 80" })

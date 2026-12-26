@@ -7,6 +7,7 @@ pub struct TransformRequest {
     pub separator: str = "|"
     pub quote: str = "none"
     pub dedupe: bool = true
+    pub sort: str = "none"
 }
 
 /// Response body for `POST /api/transform`.
@@ -19,10 +20,11 @@ pub struct TransformResult {
     pub output: str
 }
 
-/// Failure returned by [[transform]] for an unsupported quote style.
+/// Failure returned by [[transform]] for an unsupported option.
 @derive(std.Eq, std.Show)
 pub enum TransformError {
     InvalidQuote,
+    InvalidSort,
 }
 
 /// Whether `cp` is whitespace removed by ECMAScript `String.prototype.trim`
@@ -98,6 +100,35 @@ pub fn dedupe_lines(lines: Vec<str>) -> Vec<str> {
     unique
 }
 
+/// Whether `sort` is one of the supported orders.
+pub fn is_valid_sort(sort: str) -> bool {
+    sort == "none" || sort == "asc" || sort == "desc" || sort == "reverse"
+}
+
+/// Order lines: `asc` and `desc` ignore case (ties fall back to the exact text),
+/// `reverse` flips the original order, and anything else keeps it.
+pub fn sort_lines(lines: Vec<str>, sort: str) -> Vec<str> {
+    let ordered: Vec<str> = []
+    if sort == "asc" || sort == "desc" {
+        let keyed: Vec<(str, str)> = []
+        for line in lines {
+            keyed.push((std.text.lower(line), line.clone()))
+        }
+        keyed.sort()
+        for (_, line) in keyed {
+            ordered.push(line.clone())
+        }
+    } else {
+        for line in lines {
+            ordered.push(line.clone())
+        }
+    }
+    if sort == "desc" || sort == "reverse" {
+        ordered.reverse()
+    }
+    ordered
+}
+
 /// Whether `quote` is one of the supported quote styles.
 pub fn is_valid_quote(quote: str) -> bool {
     quote == "none" || quote == "single" || quote == "double"
@@ -117,22 +148,27 @@ pub fn quote_line(line: str, quote: str) -> str {
     line.clone()
 }
 
-/// Parse, optionally dedupe, quote, and join `input` in one pass. `separator` may be
-/// any string. Fails [[TransformError.InvalidQuote]] for an unsupported quote style.
+/// Parse, optionally dedupe, sort, quote, and join `input` in one pass. `separator` may be
+/// any string. Fails [[TransformError]] for an unsupported quote style or sort order.
 pub fn transform(
     input: str,
     separator: str,
     quote: str,
     dedupe: bool,
+    sort: str,
 ) -> TransformResult fails { TransformError } {
     if !is_valid_quote(quote) {
         fail TransformError.InvalidQuote
+    }
+    if !is_valid_sort(sort) {
+        fail TransformError.InvalidSort
     }
     let lines: Vec<str> = parse_lines(input)
     let parsed: u64 = lines.len()
     if dedupe {
         lines = dedupe_lines(lines)
     }
+    lines = sort_lines(lines, sort)
     let count: u64 = lines.len()
     let quoted: Vec<str> = []
     for line in lines {

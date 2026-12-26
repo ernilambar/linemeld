@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadState, saveState, sendStateBeacon, type AppState } from './state';
 
-const SAVED: AppState = { separator: ', ', quote: 'single', dedupe: true, split: 40 };
+const SAVED: AppState = { separator: ', ', quote: 'single', dedupe: true, sort: 'asc', split: 40 };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -33,6 +33,7 @@ describe('loadState', () => {
     ['non-string separator', { ...SAVED, separator: 1 }],
     ['invalid quote', { ...SAVED, quote: 'backtick' }],
     ['non-boolean dedupe', { ...SAVED, dedupe: 'yes' }],
+    ['invalid sort', { ...SAVED, sort: 'random' }],
     ['non-number split', { ...SAVED, split: '40' }],
     ['null', null],
   ])('throws on malformed response (%s)', async (_label, body) => {

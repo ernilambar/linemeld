@@ -1,4 +1,4 @@
-import { isQuote, type TransformOptions } from './transform';
+import { isQuote, isSort, type TransformOptions } from './transform';
 
 /** UI state restored on the next launch. User preferences belong in `AppSettings`. */
 export interface AppState extends TransformOptions {
@@ -13,6 +13,7 @@ export const DEFAULT_STATE: AppState = {
   separator: '|',
   quote: 'none',
   dedupe: true,
+  sort: 'none',
   split: 50,
 };
 
@@ -23,6 +24,7 @@ function isStatePayload(value: unknown): value is AppState {
     typeof record.separator === 'string' &&
     isQuote(record.quote) &&
     typeof record.dedupe === 'boolean' &&
+    isSort(record.sort) &&
     typeof record.split === 'number'
   );
 }

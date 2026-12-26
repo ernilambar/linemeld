@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isPresetSeparator, isQuote, transformInput, type TransformOptions } from './transform';
+import { isPresetSeparator, isQuote, isSort, transformInput, type TransformOptions } from './transform';
 
-const OPTIONS: TransformOptions = { separator: '|', quote: 'none', dedupe: false };
+const OPTIONS: TransformOptions = { separator: '|', quote: 'none', dedupe: false, sort: 'none' };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -25,6 +25,7 @@ describe('transformInput', () => {
       separator: ', ',
       quote: 'single',
       dedupe: true,
+      sort: 'asc',
     });
 
     expect(result).toEqual({ lines: ['apple', 'banana'], count: 2, removed: 0, output: 'apple|banana' });
@@ -39,6 +40,7 @@ describe('transformInput', () => {
         separator: ', ',
         quote: 'single',
         dedupe: true,
+        sort: 'asc',
       }),
     );
   });
@@ -94,5 +96,13 @@ describe('options', () => {
     expect(isQuote('single')).toBe(true);
     expect(isQuote('double')).toBe(true);
     expect(isQuote('backtick')).toBe(false);
+  });
+
+  it('validates sort orders', () => {
+    expect(isSort('none')).toBe(true);
+    expect(isSort('asc')).toBe(true);
+    expect(isSort('desc')).toBe(true);
+    expect(isSort('reverse')).toBe(true);
+    expect(isSort('random')).toBe(false);
   });
 });

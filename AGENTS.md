@@ -32,7 +32,7 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 
 ## Conventions
 
-- Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `dedupe_lines`, `quote_line`, `join_lines`, `transform`): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
+- Parsing/joining lives in `backend/transform.blood` (`parse_lines`, `dedupe_lines`, `sort_lines`, `quote_line`, `join_lines`, `transform`): pure Blood, no HTTP or native code. Update `backend/transform_tests.blood` whenever transform behavior changes.
 - `src/lib/transform.ts` is a thin API client for `POST /api/transform`; its tests mock `fetch`. Never duplicate parse/join logic in the frontend.
 - Input persistence lives in `backend/input_store.blood` (`load_input`, `save_input`, atomic writes) and `src/lib/persistence.ts` (`loadInput`, `saveInput`, `sendInputBeacon`). Default store: `~/Library/Application Support/Linemeld/input.txt`; `APP_DATA_DIR` overrides it.
 - `settings.json` holds only what the Settings window shows (`appearance`; `backend/settings_store.blood`, `src/lib/settings.ts`). Everything else the UI remembers (join options, divider position) goes in `state.json` (`backend/state_store.blood`, `src/lib/state.ts`).

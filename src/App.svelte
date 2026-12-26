@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import { readTextFile } from './lib/drop';
   import { loadInput, saveInput, sendInputBeacon } from './lib/persistence';
   import {
     CLEAR_INPUT_EVENT,
@@ -25,7 +26,15 @@
     sendStateBeacon,
     type AppState,
   } from './lib/state';
-  import { QUOTES, SEPARATORS, isPresetSeparator, transformInput, type Quote } from './lib/transform';
+  import {
+    QUOTES,
+    SEPARATORS,
+    SORTS,
+    isPresetSeparator,
+    transformInput,
+    type Quote,
+    type Sort,
+  } from './lib/transform';
 
   type CopyFeedback = 'idle' | 'copied' | 'failed';
 
@@ -41,6 +50,7 @@
   let removed = $state(0);
   let output = $state('');
   let unavailable = $state(false);
+  let dropFailed = $state(false);
   let restored = $state(false);
   let dirty = $state(false);
   let feedback = $state<CopyFeedback>('idle');
@@ -134,6 +144,7 @@
 
   function markDirty() {
     dirty = true;
+    dropFailed = false;
   }
 
   onMount(() => {
@@ -221,11 +232,11 @@
   // Cleanup aborts the in-flight request so stale responses never overwrite newer state.
   $effect(() => {
     const currentInput = input;
-    const { separator, quote, dedupe } = appState;
+    const { separator, quote, dedupe, sort } = appState;
     const controller = new AbortController();
     let active = true;
 
-    transformInput(currentInput, { separator, quote, dedupe }, controller.signal)
+    transformInput(currentInput, { separator, quote, dedupe, sort }, controller.signal)
       .then((result) => {
         if (!active) return;
         count = result.count;
@@ -315,15 +326,40 @@
   }
 
   function clearAll() {
+    replaceInput('');
+  }
+
+  function replaceInput(text: string) {
     if (!inputEl) return;
     inputEl.focus();
     inputEl.select();
     // Deprecated, but the only way to edit a textarea that Cmd+Z can undo.
-    document.execCommand('delete');
+    document.execCommand(text ? 'insertText' : 'delete', false, text);
+  }
+
+  // Only files are intercepted; dragging selected text keeps its native behavior.
+  function handleDragOver(event: DragEvent) {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  async function handleDrop(event: DragEvent) {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    try {
+      const text = await readTextFile(file);
+      dropFailed = false;
+      replaceInput(text);
+    } catch {
+      dropFailed = true;
+    }
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} ondragover={handleDragOver} ondrop={handleDrop} />
 
 <main class="flex h-dvh flex-col border-t border-(--separator)" aria-label="Workspace">
   <div
@@ -421,6 +457,17 @@
         />
         Remove duplicates
       </label>
+      <label class="flex items-center gap-1.5">
+        Sort
+        <select
+          value={appState.sort}
+          onchange={(event) => updateState({ sort: event.currentTarget.value as Sort })}
+        >
+          {#each SORTS as { value, label } (value)}
+            <option {value}>{label}</option>
+          {/each}
+        </select>
+      </label>
     </fieldset>
     <div class="ml-auto flex items-center gap-2">
       <button type="button" onclick={clearAll} disabled={!input}>Clear</button>
@@ -445,7 +492,7 @@
   <footer
     class="flex h-6 shrink-0 items-center border-t border-(--separator) px-3 text-[11px] tabular-nums text-(--secondary-label)"
   >
-    <span aria-live="polite">{countLabel}</span>
+    <span aria-live="polite">{dropFailed ? 'File is too large or not UTF-8 text' : countLabel}</span>
   </footer>
 
   <span class="sr-only" role="status" aria-live="polite">
