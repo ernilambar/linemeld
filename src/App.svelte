@@ -397,7 +397,7 @@
       aria-label="Lines"
       spellcheck="false"
       wrap="off"
-      class="min-w-0 flex-1 resize-none overscroll-none px-2.5 py-2 outline-none placeholder:text-(--tertiary-label)"
+      class="min-w-0 flex-1 resize-none overscroll-none px-2.5 py-2 outline-none placeholder:text-(--secondary-label)"
     ></textarea>
   </div>
 
@@ -420,40 +420,43 @@
   ></div>
 
   <div
-    class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-(--separator) px-3 py-2"
+    class="flex shrink-0 items-start gap-4 border-b border-(--separator) px-3 py-2"
   >
-    <fieldset disabled={!stateLoaded} class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+    <fieldset disabled={!stateLoaded} class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
       <legend class="sr-only">Join options</legend>
-      <div role="radiogroup" aria-label="Action" class="flex rounded-md bg-(--separator) p-0.5">
-        {#each MODES as { value, label } (value)}
-          <label
-            class="rounded px-2.5 py-px has-checked:bg-(--segment) has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-[AccentColor]"
-          >
-            <input
-              type="radio"
-              name="mode"
-              {value}
-              checked={appState.mode === value}
-              onchange={() => updateState({ mode: value })}
-              class="sr-only"
-            />
-            {label}
-          </label>
-        {/each}
-      </div>
-      <label class="flex items-center gap-1.5">
-        {appState.mode === 'split' ? 'at' : 'with'}
-        <select
-          aria-label={appState.mode === 'split' ? 'Split at' : 'Join with'}
-          value={customSeparator ? CUSTOM : appState.separator}
-          onchange={(event) => selectSeparator(event.currentTarget.value)}
-        >
-          {#each SEPARATORS as { value, label } (value)}
-            <option {value}>{label}</option>
+      <div class="flex items-center gap-2">
+        <div role="radiogroup" aria-label="Action" class="flex rounded-md bg-(--separator) p-0.5">
+          {#each MODES as { value, label } (value)}
+            <label
+              class="rounded px-2.5 py-px has-checked:bg-(--segment) has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-[AccentColor]"
+            >
+              <input
+                type="radio"
+                name="mode"
+                {value}
+                checked={appState.mode === value}
+                onchange={() => updateState({ mode: value })}
+                class="sr-only"
+              />
+              {label}
+            </label>
           {/each}
-          <option value={CUSTOM}>Custom…</option>
-        </select>
-      </label>
+        </div>
+        <label class="flex items-center gap-1.5">
+          <!-- Fixed width so switching modes does not move the controls. -->
+          <span class="w-7">{appState.mode === 'split' ? 'at' : 'with'}</span>
+          <select
+            aria-label={appState.mode === 'split' ? 'Split at' : 'Join with'}
+            value={customSeparator ? CUSTOM : appState.separator}
+            onchange={(event) => selectSeparator(event.currentTarget.value)}
+          >
+            {#each SEPARATORS as { value, label } (value)}
+              <option {value}>{label}</option>
+            {/each}
+            <option value={CUSTOM}>Custom…</option>
+          </select>
+        </label>
+      </div>
       {#if customSeparator}
         <input
           type="text"
@@ -496,9 +499,8 @@
         </select>
       </label>
     </fieldset>
-    <div class="ml-auto flex items-center gap-2">
-      <button type="button" onclick={clearAll} disabled={!input}>Clear</button>
-      <button type="button" onclick={copyOutput} disabled={!output} class="min-w-24">
+    <div class="flex min-h-6 shrink-0 items-center">
+      <button type="button" onclick={copyOutput} disabled={!output} class="primary min-w-24">
         {copyLabel}
       </button>
     </div>
@@ -512,7 +514,7 @@
     placeholder="Result appears here"
     aria-label="Result"
     spellcheck="false"
-    class="min-h-0 w-full basis-0 resize-none overscroll-none bg-(--pane) px-2.5 py-2 font-mono leading-relaxed outline-none placeholder:text-(--tertiary-label)"
+    class="min-h-0 w-full basis-0 resize-none overscroll-none bg-(--pane) px-2.5 py-2 font-mono leading-relaxed outline-none placeholder:text-(--secondary-label)"
     style:flex-grow={100 - split}
   ></textarea>
 

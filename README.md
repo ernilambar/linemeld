@@ -35,7 +35,7 @@ This installs the latest release to `/Applications`. To update, quit the app and
 3. Optionally pick a **Quotes** style or turn off **Remove duplicates** (on by default). Use **Sort** to change the order; sorting ignores case.
 4. Check the live output preview and valid line count.
 5. Click **Copy** or press `Cmd + Enter` to copy the output.
-6. Click **Clear** or press `Cmd + K` to reset the input and output; `Cmd + Z` brings the lines back.
+6. Choose **Edit → Clear Lines** or press `Cmd + K` to reset the input and output; `Cmd + Z` brings the lines back.
 7. Open **Settings** with `Cmd + ,` to choose **System**, **Light**, or **Dark** appearance.
 
 Separator characters inside a line are never escaped. With single quotes, embedded `'` is doubled (SQL style); with double quotes, embedded `"` and `\` are backslash-escaped (JSON style). Duplicates are matched exactly, including case, after trimming. Your input, join options, appearance choice, divider position, and window state are restored the next time the app opens.

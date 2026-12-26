@@ -45,3 +45,23 @@
     font: 13px -apple-system, system-ui, sans-serif;
   }
 }
+
+@layer components {
+  /* The one restyled button: WebKit cannot tint a standard one with the accent color. */
+  .primary {
+    appearance: none;
+    border: 0;
+    border-radius: 5px;
+    padding: 2px 8px;
+    background: AccentColor;
+    color: #fff;
+  }
+
+  .primary:active {
+    filter: brightness(0.85);
+  }
+
+  .primary:disabled {
+    opacity: 0.4;
+  }
+}
