@@ -407,7 +407,7 @@ static void install_menus(NSString *title, ShellAppDelegate *delegate) {
     copyResult.target = delegate;
     NSMenuItem *clearInput = [editMenu addItemWithTitle:@"Clear Lines"
                                                  action:@selector(clearInput:)
-                                          keyEquivalent:@""];
+                                          keyEquivalent:@"k"];
     clearInput.target = delegate;
     editItem.submenu = editMenu;
 
