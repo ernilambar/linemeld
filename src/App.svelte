@@ -21,6 +21,7 @@
     DEFAULT_STATE,
     MAX_SPLIT,
     MIN_SPLIT,
+    MODES,
     loadState,
     saveState,
     sendStateBeacon,
@@ -38,7 +39,6 @@
 
   type CopyFeedback = 'idle' | 'copied' | 'failed';
 
-  const PLACEHOLDER = 'Paste or type one item per line';
   const CUSTOM = 'custom';
   const darkQuery =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -75,6 +75,9 @@
 
   const rowCount = $derived(input.split('\n').length);
   const rowNumbers = $derived(Array.from({ length: rowCount }, (_, i) => i + 1).join('\n'));
+  const placeholder = $derived(
+    appState.mode === 'split' ? 'Paste or type text to split' : 'Paste or type one item per line',
+  );
   const removedLabel = $derived(
     removed > 0 ? `, ${removed} ${removed === 1 ? 'duplicate' : 'duplicates'} removed` : '',
   );
@@ -232,11 +235,15 @@
   // Cleanup aborts the in-flight request so stale responses never overwrite newer state.
   $effect(() => {
     const currentInput = input;
-    const { separator, quote, dedupe, sort } = appState;
+    const { mode, separator, quote, dedupe, sort } = appState;
+    const ends =
+      mode === 'split'
+        ? { delimiter: separator, separator: '\n' }
+        : { delimiter: '\n', separator };
     const controller = new AbortController();
     let active = true;
 
-    transformInput(currentInput, { separator, quote, dedupe, sort }, controller.signal)
+    transformInput(currentInput, { ...ends, quote, dedupe, sort }, controller.signal)
       .then((result) => {
         if (!active) return;
         count = result.count;
@@ -386,7 +393,7 @@
       bind:value={input}
       oninput={markDirty}
       onscroll={syncGutterScroll}
-      placeholder={PLACEHOLDER}
+      {placeholder}
       aria-label="Lines"
       spellcheck="false"
       wrap="off"
@@ -417,9 +424,27 @@
   >
     <fieldset disabled={!stateLoaded} class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <legend class="sr-only">Join options</legend>
+      <div role="radiogroup" aria-label="Action" class="flex rounded-md bg-(--separator) p-0.5">
+        {#each MODES as { value, label } (value)}
+          <label
+            class="rounded px-2.5 py-px has-checked:bg-(--segment) has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-[AccentColor]"
+          >
+            <input
+              type="radio"
+              name="mode"
+              {value}
+              checked={appState.mode === value}
+              onchange={() => updateState({ mode: value })}
+              class="sr-only"
+            />
+            {label}
+          </label>
+        {/each}
+      </div>
       <label class="flex items-center gap-1.5">
-        Join with
+        {appState.mode === 'split' ? 'at' : 'with'}
         <select
+          aria-label={appState.mode === 'split' ? 'Split at' : 'Join with'}
           value={customSeparator ? CUSTOM : appState.separator}
           onchange={(event) => selectSeparator(event.currentTarget.value)}
         >

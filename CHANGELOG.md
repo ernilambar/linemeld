@@ -2,6 +2,7 @@
 
 ## X.X.X - YYYY-MM-DD
 - Added: New line separator to output one item per line
+- Added: Split mode to turn delimited text back into lines
 
 ## 0.1.1 - 2026-12-26
 - Added: Cmd + K shortcut for Clear Lines

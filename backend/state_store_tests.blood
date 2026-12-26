@@ -13,10 +13,10 @@ test "load_state is default when persistence is unavailable, missing, or malform
 
 test "save_state writes JSON and load_state round-trips" {
     provide { std.sys.MemFs } {
-        save_state("/state/nested", AppState { separator: ", ", quote: "single", dedupe: false, sort: "desc", split: 35 })?
+        save_state("/state/nested", AppState { mode: "split", separator: ", ", quote: "single", dedupe: false, sort: "desc", split: 35 })?
         let path: str = std.path.join("/state/nested", "state.json")
-        assert std.sys.Fs.read_text(path)? == r#"{"separator":", ","quote":"single","dedupe":false,"sort":"desc","split":35}"#
-        assert load_state("/state/nested") == AppState { separator: ", ", quote: "single", dedupe: false, sort: "desc", split: 35 }
+        assert std.sys.Fs.read_text(path)? == r#"{"mode":"split","separator":", ","quote":"single","dedupe":false,"sort":"desc","split":35}"#
+        assert load_state("/state/nested") == AppState { mode: "split", separator: ", ", quote: "single", dedupe: false, sort: "desc", split: 35 }
     }
 }
 
@@ -24,7 +24,7 @@ test "load_state replaces missing or unsupported values with defaults" {
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/state")?
         let path: str = std.path.join("/state", "state.json")
-        std.sys.Fs.write(path, std.bytes.of_str(r#"{"separator":";","quote":"backtick","sort":"random","split":95}"#))?
-        assert load_state("/state") == AppState { separator: ";", quote: "none", dedupe: true, sort: "none", split: 50 }
+        std.sys.Fs.write(path, std.bytes.of_str(r#"{"mode":"merge","separator":";","quote":"backtick","sort":"random","split":95}"#))?
+        assert load_state("/state") == AppState { mode: "join", separator: ";", quote: "none", dedupe: true, sort: "none", split: 50 }
     }
 }

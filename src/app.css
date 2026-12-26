@@ -4,6 +4,7 @@
   color-scheme: dark;
   --pane: #1e1e1e;
   --separator: rgb(255 255 255 / 0.12);
+  --segment: rgb(255 255 255 / 0.25);
   --label: rgb(255 255 255 / 0.85);
   --secondary-label: rgb(255 255 255 / 0.55);
   --tertiary-label: rgb(255 255 255 / 0.3);
@@ -13,6 +14,7 @@
   color-scheme: light;
   --pane: #fff;
   --separator: rgb(0 0 0 / 0.12);
+  --segment: #fff;
   --label: rgb(0 0 0 / 0.85);
   --secondary-label: rgb(0 0 0 / 0.55);
   --tertiary-label: rgb(0 0 0 / 0.3);

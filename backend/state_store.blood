@@ -4,6 +4,8 @@ namespace app
 /// User preferences belong in `Settings` instead.
 @derive(std.Json, std.Eq)
 pub struct AppState {
+    /// Whether `separator` joins lines (`join`) or splits text into lines (`split`).
+    pub mode: str = "join"
     pub separator: str = "|"
     pub quote: str = "none"
     pub dedupe: bool = true
@@ -14,6 +16,11 @@ pub struct AppState {
 
 const STATE_FILE: str = "state.json"
 const DEFAULT_SPLIT: i32 = 50
+
+/// Whether `mode` is one of the supported actions.
+pub fn is_valid_mode(mode: str) -> bool {
+    mode == "join" || mode == "split"
+}
 
 /// Whether `split` keeps both panes usable. Matches the limits in `src/lib/state.ts`.
 pub fn is_valid_split(split: i32) -> bool {
@@ -59,6 +66,7 @@ priv fn decode_state(raw: str) -> AppState {
     }
     match decoded {
         .Some(state) => AppState {
+            mode: if is_valid_mode(state.mode) { state.mode } else { "join" },
             separator: state.separator,
             quote: if is_valid_quote(state.quote) { state.quote } else { "none" },
             dedupe: state.dedupe,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPresetSeparator, isQuote, isSort, transformInput, type TransformOptions } from './transform';
 
-const OPTIONS: TransformOptions = { separator: '|', quote: 'none', dedupe: false, sort: 'none' };
+const OPTIONS: TransformOptions = { delimiter: '\n', separator: '|', quote: 'none', dedupe: false, sort: 'none' };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -22,6 +22,7 @@ describe('transformInput', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await transformInput('  apple \n\nbanana\n', {
+      delimiter: '|',
       separator: ', ',
       quote: 'single',
       dedupe: true,
@@ -37,6 +38,7 @@ describe('transformInput', () => {
     expect(init.body).toBe(
       JSON.stringify({
         input: '  apple \n\nbanana\n',
+        delimiter: '|',
         separator: ', ',
         quote: 'single',
         dedupe: true,

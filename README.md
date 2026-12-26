@@ -12,6 +12,7 @@ Convert newline lists to a single delimited line.
 - Live output preview with a count of valid lines and duplicates removed
 - Copy the result with one click or `Cmd + Enter`
 - Join with pipe, comma, semicolon, space, tab, new line, or any custom separator
+- Split delimited text back into lines
 - Removes duplicates by default; optionally quotes each item
 - Sort A → Z, Z → A, or reverse the original order
 - Drop a text file onto the window to load its lines
@@ -30,7 +31,7 @@ This installs the latest release to `/Applications`. To update, quit the app and
 ## Usage
 
 1. Paste or type one value per line into the input box, or drop a UTF-8 text file (up to 8 MB) to replace its contents.
-2. Choose a separator (**Pipe `|`** by default), or **Custom…** to type your own.
+2. Choose a separator (**Pipe `|`** by default), or **Custom…** to type your own. To turn delimited text back into lines, switch from **Join** to **Split**. Line breaks always split, and quotes around items are kept.
 3. Optionally pick a **Quotes** style or turn off **Remove duplicates** (on by default). Use **Sort** to change the order; sorting ignores case.
 4. Check the live output preview and valid line count.
 5. Click **Copy** or press `Cmd + Enter` to copy the output.

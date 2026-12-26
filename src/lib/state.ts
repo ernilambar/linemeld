@@ -1,7 +1,16 @@
 import { isQuote, isSort, type TransformOptions } from './transform';
 
+export type Mode = 'join' | 'split';
+
+export const MODES: readonly { value: Mode; label: string }[] = [
+  { value: 'join', label: 'Join' },
+  { value: 'split', label: 'Split' },
+];
+
 /** UI state restored on the next launch. User preferences belong in `AppSettings`. */
-export interface AppState extends TransformOptions {
+export interface AppState extends Omit<TransformOptions, 'delimiter'> {
+  /** Whether `separator` joins lines or splits text into lines. */
+  mode: Mode;
   /** Height share of the input pane, in percent. */
   split: number;
 }
@@ -10,6 +19,7 @@ export interface AppState extends TransformOptions {
 export const MIN_SPLIT = 20;
 export const MAX_SPLIT = 80;
 export const DEFAULT_STATE: AppState = {
+  mode: 'join',
   separator: '|',
   quote: 'none',
   dedupe: true,
@@ -21,6 +31,7 @@ function isStatePayload(value: unknown): value is AppState {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Record<string, unknown>;
   return (
+    MODES.some((mode) => mode.value === record.mode) &&
     typeof record.separator === 'string' &&
     isQuote(record.quote) &&
     typeof record.dedupe === 'boolean' &&

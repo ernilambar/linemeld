@@ -4,6 +4,8 @@ namespace app
 @derive(std.Json, std.Eq)
 pub struct TransformRequest {
     pub input: str = ""
+    /// Splits items within a line. Line breaks always split too.
+    pub delimiter: str = "\n"
     pub separator: str = "|"
     pub quote: str = "none"
     pub dedupe: bool = true
@@ -70,14 +72,18 @@ pub fn trim_js(input: str) -> str {
     trimmed
 }
 
-/// Split input into trimmed, non-empty lines, preserving order.
+/// Split input into trimmed, non-empty items at line breaks and at `delimiter`, preserving
+/// order. An empty `delimiter` splits at line breaks only.
 /// Splitting on `\n` and trimming handles both Unix (`\n`) and Windows (`\r\n`) endings.
-pub fn parse_lines(input: str) -> Vec<str> {
+pub fn parse_lines(input: str, delimiter: str) -> Vec<str> {
     let lines: Vec<str> = []
+    let splitter: str = if delimiter.len() > 0u64 { delimiter.clone() } else { "\n" }
     for raw in input.split("\n") {
-        let line: str = trim_js(raw)
-        if line.len() > 0u64 {
-            lines.push(line)
+        for part in raw.split(splitter) {
+            let line: str = trim_js(part)
+            if line.len() > 0u64 {
+                lines.push(line)
+            }
         }
     }
     lines
@@ -148,10 +154,11 @@ pub fn quote_line(line: str, quote: str) -> str {
     line.clone()
 }
 
-/// Parse, optionally dedupe, sort, quote, and join `input` in one pass. `separator` may be
-/// any string. Fails [[TransformError]] for an unsupported quote style or sort order.
+/// Parse, optionally dedupe, sort, quote, and join `input` in one pass. `delimiter` and
+/// `separator` may be any string. Fails [[TransformError]] for an unsupported quote style or sort order.
 pub fn transform(
     input: str,
+    delimiter: str,
     separator: str,
     quote: str,
     dedupe: bool,
@@ -163,7 +170,7 @@ pub fn transform(
     if !is_valid_sort(sort) {
         fail TransformError.InvalidSort
     }
-    let lines: Vec<str> = parse_lines(input)
+    let lines: Vec<str> = parse_lines(input, delimiter)
     let parsed: u64 = lines.len()
     if dedupe {
         lines = dedupe_lines(lines)

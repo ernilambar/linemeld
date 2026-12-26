@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadState, saveState, sendStateBeacon, type AppState } from './state';
 
-const SAVED: AppState = { separator: ', ', quote: 'single', dedupe: true, sort: 'asc', split: 40 };
+const SAVED: AppState = {
+  mode: 'split',
+  separator: ', ',
+  quote: 'single',
+  dedupe: true,
+  sort: 'asc',
+  split: 40,
+};
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -30,6 +37,7 @@ describe('loadState', () => {
   });
 
   it.each([
+    ['invalid mode', { ...SAVED, mode: 'merge' }],
     ['non-string separator', { ...SAVED, separator: 1 }],
     ['invalid quote', { ...SAVED, quote: 'backtick' }],
     ['non-boolean dedupe', { ...SAVED, dedupe: 'yes' }],

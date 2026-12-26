@@ -2,13 +2,15 @@ export type Quote = 'none' | 'single' | 'double';
 export type Sort = 'none' | 'asc' | 'desc' | 'reverse';
 
 export interface TransformOptions {
+  /** Splits items within a line; line breaks always split too. */
+  delimiter: string;
   separator: string;
   quote: Quote;
   dedupe: boolean;
   sort: Sort;
 }
 
-/** Preset separators; any other string is also accepted. */
+/** Presets for both splitting and joining; any other string is also accepted. */
 export const SEPARATORS: readonly { value: string; label: string }[] = [
   { value: '|', label: 'Pipe |' },
   { value: ',', label: 'Comma ,' },
@@ -69,18 +71,18 @@ function isTransformResult(value: unknown): value is TransformResult {
 }
 
 /**
- * Ask the Blood backend to split `input` into trimmed, non-empty lines and join them
+ * Ask the Blood backend to split `input` into trimmed, non-empty items and join them
  * using `options`. Abortable through `signal`.
  */
 export async function transformInput(
   input: string,
-  { separator, quote, dedupe, sort }: TransformOptions,
+  { delimiter, separator, quote, dedupe, sort }: TransformOptions,
   signal?: AbortSignal,
 ): Promise<TransformResult> {
   const response = await fetch('/api/transform', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ input, separator, quote, dedupe, sort }),
+    body: JSON.stringify({ input, delimiter, separator, quote, dedupe, sort }),
     signal,
   });
   if (!response.ok) {

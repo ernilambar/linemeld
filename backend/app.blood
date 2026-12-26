@@ -85,7 +85,7 @@ priv fn api_transform(req: http.Request) -> http.Response {
         .Err(err) => return err.answer,
     }
     let result: Result<TransformResult, str> = try {
-        Result.Ok(transform(payload.input, payload.separator, payload.quote, payload.dedupe, payload.sort)?)
+        Result.Ok(transform(payload.input, payload.delimiter, payload.separator, payload.quote, payload.dedupe, payload.sort)?)
     } catch {
         TransformError.InvalidQuote => Result.Err(QUOTE_ERROR),
         TransformError.InvalidSort => Result.Err(SORT_ERROR),
