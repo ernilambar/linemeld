@@ -87,6 +87,7 @@ describe('options', () => {
     expect(isPresetSeparator('|')).toBe(true);
     expect(isPresetSeparator(', ')).toBe(true);
     expect(isPresetSeparator('\t')).toBe(true);
+    expect(isPresetSeparator('\n')).toBe(true);
     expect(isPresetSeparator(' OR ')).toBe(false);
     expect(isPresetSeparator('')).toBe(false);
   });

@@ -84,6 +84,7 @@ test "transform joins with any separator" {
         (";", "a;b"),
         (" ", "a b"),
         ("\t", "a\tb"),
+        ("\n", "a\nb"),
         (" OR ", "a OR b"),
         ("", "ab"),
     ]

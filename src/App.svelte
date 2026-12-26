@@ -323,6 +323,8 @@
   function selectSeparator(value: string) {
     customSeparator = value === CUSTOM;
     if (!customSeparator) updateState({ separator: value });
+    // The single-line custom field cannot show a line break, so start it empty.
+    else if (appState.separator === '\n') updateState({ separator: '' });
   }
 
   function clearAll() {

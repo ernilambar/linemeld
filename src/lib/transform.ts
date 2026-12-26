@@ -16,6 +16,7 @@ export const SEPARATORS: readonly { value: string; label: string }[] = [
   { value: ';', label: 'Semicolon ;' },
   { value: ' ', label: 'Space' },
   { value: '\t', label: 'Tab' },
+  { value: '\n', label: 'New line' },
 ];
 
 export const QUOTES: readonly { value: Quote; label: string }[] = [

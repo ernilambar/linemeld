@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Added: New line separator to output one item per line
+
 ## 0.1.1 - 2026-12-26
 - Added: Cmd + K shortcut for Clear Lines
 - Added: Sort option for A to Z, Z to A, and reversed order

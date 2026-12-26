@@ -11,7 +11,7 @@ Convert newline lists to a single delimited line.
 
 - Live output preview with a count of valid lines and duplicates removed
 - Copy the result with one click or `Cmd + Enter`
-- Join with pipe, comma, semicolon, space, tab, or any custom separator
+- Join with pipe, comma, semicolon, space, tab, new line, or any custom separator
 - Removes duplicates by default; optionally quotes each item
 - Sort A → Z, Z → A, or reverse the original order
 - Drop a text file onto the window to load its lines
