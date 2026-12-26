@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="assets/icon.png" alt="Linemeld icon" width="128" height="128">
-</p>
+![Linemeld icon](assets/icon.png)
 
 # Linemeld
 
@@ -11,9 +9,7 @@ Convert newline lists to a single delimited line.
 ![macOS 15 or later, Apple Silicon](https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple)
 [![License](https://img.shields.io/github/license/ernilambar/linemeld?style=flat&label=License&color=007ec6)](LICENSE)
 
-<p align="center">
-  <img src="assets/screenshot.png" alt="Linemeld app window showing a newline list joined into a single pipe-delimited line" width="800">
-</p>
+![Linemeld app window showing a newline list joined into a single pipe-delimited line](assets/app-screenshot.png)
 
 ## Features
 
