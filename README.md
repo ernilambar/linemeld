@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Linemeld icon" width="128" height="128">
+</p>
+
 # Linemeld
 
 Convert newline lists to a single delimited line.
