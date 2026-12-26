@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates assets/icon.icns and assets/icon.png from the SVG masters.
+# Regenerates assets/icon.icns, assets/icon.png, and assets/icon-128.png from the SVG masters.
 # 16 and 32 px use icon-small.svg, which has no frame and a larger letter.
 # sips ignores SVG filters, so avoid them in the artwork.
 set -eu
@@ -27,3 +27,4 @@ done
 
 iconutil -c icns "$SET" -o "$ASSETS/icon.icns"
 resize large 512 "$ASSETS/icon.png"
+resize large 128 "$ASSETS/icon-128.png"

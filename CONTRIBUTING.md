@@ -54,7 +54,7 @@ open release/Linemeld.app
 3. Assembles `release/Linemeld.app` with `CFBundleIdentifier` `net.nilambar.linemeld`, copying `dist/`, `assets/icon.icns`, `packaging/macos/Credits.html`, `LICENSE`, and `packaging/macos/Info.plist`, then stamps the `version` from `package.json` into `CFBundleShortVersionString`.
 4. Ad-hoc signs the bundle and writes `release/Linemeld-macos-arm64.zip`.
 
-Both outputs live in `release/`, which is gitignored. To regenerate the icon, run `sh scripts/make-icon.sh` (the icon masters are `assets/icon.svg` and `assets/icon-small.svg` for 16 and 32 px).
+Both outputs live in `release/`, which is gitignored. To regenerate the icon, run `sh scripts/make-icon.sh` (the icon masters are `assets/icon.svg` and `assets/icon-small.svg` for 16 and 32 px). It updates `assets/icon.icns` and `assets/icon.png`, plus `assets/icon-128.png` for the README.
 
 The minimum system version is macOS 15.0 (`LSMinimumSystemVersion` in `packaging/macos/Info.plist`). `package.json` is the single source for the app version: `build-app.sh` stamps it into `CFBundleShortVersionString`.
 
@@ -79,7 +79,7 @@ pnpm app:dev
 | `pnpm app:dev` | Build, install to `/Applications/Linemeld.app`, and open it |
 | `(cd backend && blood check)` | Type-check the Blood backend |
 | `(cd backend && blood test)` | Run the Blood transform tests |
-| `sh scripts/make-icon.sh` | Regenerate `assets/icon.icns` and `assets/icon.png` from the SVG masters |
+| `sh scripts/make-icon.sh` | Regenerate `assets/icon.icns`, `assets/icon.png`, and `assets/icon-128.png` from the SVG masters |
 | `scripts/check-version.sh vX.Y.Z` | Verify a release tag matches the `version` in `package.json` |
 
 No linter or formatter is configured. Match the existing style: 2-space indentation, single quotes, semicolons, and Tailwind utility classes.

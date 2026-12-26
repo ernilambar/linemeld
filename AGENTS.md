@@ -44,7 +44,7 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 - Tailwind CSS v4 via `@tailwindcss/vite`, imported in `src/app.css` with `@import "tailwindcss";`. There is no `tailwind.config.js`. Colors are CSS variables in `src/app.css` (dark by default, `.light` overrides). Buttons, selects, and inputs undo the Tailwind reset so WebKit draws standard macOS controls; do not restyle them, except the accent-colored Copy button (`.primary`).
 - Joining does not escape separator characters inside values — do not add escaping unless requirements change.
 - Desktop target is macOS 15+ on Apple Silicon (arm64) only. Build outputs go to `release/` (gitignored).
-- App icon masters are `assets/icon.svg` and `assets/icon-small.svg` (frameless, 16 and 32 px); `scripts/make-icon.sh` regenerates `assets/icon.icns` and `assets/icon.png` (needs macOS `sips`/`iconutil`). `build-app.sh` bundles `icon.icns` and sets `CFBundleIconFile`.
+- App icon masters are `assets/icon.svg` and `assets/icon-small.svg` (frameless, 16 and 32 px); `scripts/make-icon.sh` regenerates `assets/icon.icns`, `assets/icon.png`, and `assets/icon-128.png` (needs macOS `sips`/`iconutil`). `build-app.sh` bundles `icon.icns` and sets `CFBundleIconFile`.
 - Avoid mentioning the app name in code, UI strings, and comments whenever possible. Where it is required, use the existing single source (`APP_NAME` in `src/lib/about.ts`, `TITLE` in `backend/main.blood`) instead of hardcoding it, so a future rename stays maintainable.
 
 ## Changelog

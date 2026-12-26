@@ -1,4 +1,4 @@
-![Linemeld icon](assets/icon.png)
+![Linemeld icon](assets/icon-128.png)
 
 # Linemeld
 
