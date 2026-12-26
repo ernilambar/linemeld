@@ -2,7 +2,7 @@
   "name": "linemeld",
   "version": "0.1.2",
   "private": true,
-  "description": "Convert newline lists to a single delimited line.",
+  "description": "Convert between newline lists and delimited lines.",
   "homepage": "https://github.com/ernilambar/linemeld",
   "bugs": {
     "url": "https://github.com/ernilambar/linemeld/issues"

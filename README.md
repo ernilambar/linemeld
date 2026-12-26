@@ -2,7 +2,7 @@
 
 # Linemeld
 
-Convert newline lists to a single delimited line.
+Convert between newline lists and delimited lines.
 
 [![Latest release](https://img.shields.io/github/v/release/ernilambar/linemeld?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/linemeld/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/ernilambar/linemeld/check.yml?branch=main&style=flat&logo=github&label=CI)](https://github.com/ernilambar/linemeld/actions/workflows/check.yml)
