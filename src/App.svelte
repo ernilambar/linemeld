@@ -480,14 +480,6 @@
         </select>
       </label>
       <label class="flex items-center gap-1.5">
-        <input
-          type="checkbox"
-          checked={appState.dedupe}
-          onchange={(event) => updateState({ dedupe: event.currentTarget.checked })}
-        />
-        Remove duplicates
-      </label>
-      <label class="flex items-center gap-1.5">
         Sort
         <select
           value={appState.sort}
@@ -497,6 +489,14 @@
             <option {value}>{label}</option>
           {/each}
         </select>
+      </label>
+      <label class="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={appState.dedupe}
+          onchange={(event) => updateState({ dedupe: event.currentTarget.checked })}
+        />
+        Remove duplicates
       </label>
     </fieldset>
     <div class="flex min-h-6 shrink-0 items-center">
