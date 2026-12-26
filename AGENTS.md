@@ -51,6 +51,16 @@ The clipboard API requires a secure context (`http://127.0.0.1` or HTTPS).
 
 `CHANGELOG.md` is managed with `npx --yes @nilambar/flatlog@3.2.0` (`next`, `bullet "Added: Thing"`, `release X.Y.Z`, `validate X.Y.Z`). `release.yml` uses the tagged version's entry as the release body. Entries are flat bullets prefixed `Added:`, `Changed:`, or `Fixed:`, in that order.
 
+## Releasing
+
+`package.json` is the only app version to bump. `build-app.sh` stamps it into `CFBundleShortVersionString`, so leave `packaging/macos/Info.plist`, `backend/package.blood`, and `backend/package.lock` alone.
+
+1. Set `version` in `package.json` to `X.Y.Z`.
+2. Run `npx --yes @nilambar/flatlog@3.2.0 release X.Y.Z` to date the unreleased changelog block, then `validate X.Y.Z`. If there is no unreleased block, run `next` and add bullets first.
+3. Run `sh scripts/check-version.sh vX.Y.Z`, the quality gate, and `pnpm app:build`.
+
+A `vX.Y.Z` tag triggers `release.yml`, which checks the tag against `package.json`, builds the app, and publishes the GitHub release.
+
 ## Quality gate
 
 Before declaring a task complete, run this exact sequence from the repository root and require exit code 0 from every command:
